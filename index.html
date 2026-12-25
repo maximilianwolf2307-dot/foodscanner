@@ -132,11 +132,11 @@ mark{background:#ffb700;color:#111;padding:0 3px}
 <div id="offlineBar" hidden>Datenbank nicht erreichbar. Du siehst den zuletzt geladenen Stand.</div>
 
 <main id="loginView" hidden>
-  <h2 class="section-title">Zugang öffnen</h2>
-  <p class="lead">Private App. Öffne deinen Zugangslink oder gib den Code ein, pro Gerät nur einmal.</p>
+  <h2 class="section-title">Privat</h2>
+  <p class="lead">Tippe auf deinen persönlichen Link oder füge ihn hier ein.</p>
   <div id="loginStatus" class="card" role="status" hidden></div>
   <form id="loginForm">
-    <label class="fld" for="loginCode">Zugangscode</label><input type="text" id="loginCode" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXXX-XXXXX-XXXXX-XXXXX" required>
+    <label class="fld" for="loginCode">Dein Link</label><input type="text" id="loginCode" autocomplete="off" autocapitalize="off" spellcheck="false" required>
     <button class="btn btn-primary" id="loginBtn" style="margin-top:24px">Öffnen</button>
   </form>
 </main>
@@ -206,7 +206,7 @@ mark{background:#ffb700;color:#111;padding:0 3px}
   <h3 class="sub">App</h3>
   <p class="muted">Foto-Lesefunktion</p><p id="readerStatus">Prüfe ...</p>
   <button class="link" id="logoutBtn">Von diesem Gerät abmelden</button>
-  <p class="muted">FoodScanner 3.3</p>
+  <p class="muted">FoodScanner 3.4</p>
 </main>
 
 <nav id="nav" aria-label="Bereiche" hidden><div>
@@ -584,11 +584,14 @@ async function loadAll() {
 function setOffline(b) { S.offline = b; $("offlineBar").hidden = !b; }
 
 async function boot() {
-  // Zugangslink: Code nur ins Feld übernehmen und aus der Adresse löschen, eingelöst wird erst per Tipp.
-  const m = location.hash.match(/^#zugang=([A-Za-z0-9-]{20,30})$/);
-  if (m) { history.replaceState(null, "", location.pathname + location.search); $("loginCode").value = m[1]; }
+  // Der persönliche Link öffnet direkt und bleibt in der Adresse, damit er auch vom Home-Bildschirm funktioniert.
+  const m = location.hash.match(/^#zugang=([A-Za-z0-9-]{20,30})$/), code = m && m[1];
   let session = null;
   try { session = (await withTimeout(sb.auth.getSession(), 6000)).data.session; } catch (e) { /* offline */ }
+  if (code && !(session && localStorage.getItem("fs3_link") === code)) {
+    showLogin("Wird geöffnet ...");
+    try { return await openLink(code); } catch (e) { if (!session && navigator.onLine) return showLogin(e.message); }
+  }
   if (session) return enter(session.user);
   // Kein Netz: mit dem letzten Stand weiterarbeiten, aber nur nach früherem Login auf diesem Gerät.
   if (!navigator.onLine && loadCache()) { setOffline(true); return showScanner(); }
@@ -599,7 +602,7 @@ async function enter(user) {
   try {
     if (!(await withTimeout(loadAll(), 12000))) {
       await sb.auth.signOut({ scope: "local" });
-      return showLogin("Dieser Zugang wurde gesperrt. Lass dir einen neuen Zugangslink geben.");
+      return showLogin("Dieser Zugang wurde gesperrt. Lass dir einen neuen Link geben.");
     }
     setOffline(false);
   } catch (e) {
@@ -618,21 +621,23 @@ async function access(body) {
   }
   return data;
 }
+async function openLink(code) {
+  const t = await access({ action: "redeem", code });
+  const { data, error } = await sb.auth.verifyOtp({ token_hash: t.token_hash, type: t.type });
+  if (error) throw error;
+  localStorage.setItem("fs3_link", code); await enter(data.user);
+}
 async function login(ev) {
   ev.preventDefault();
-  $("loginBtn").disabled = true; msg("loginStatus", "Zugang wird geöffnet ...");
-  try {
-    const t = await access({ action: "redeem", code: $("loginCode").value });
-    const { data, error } = await sb.auth.verifyOtp({ token_hash: t.token_hash, type: t.type });
-    if (error) throw error;
-    $("loginCode").value = ""; await enter(data.user);
-  } catch (e) { msg("loginStatus", e.message); }
+  $("loginBtn").disabled = true; msg("loginStatus", "Wird geöffnet ...");
+  try { await openLink($("loginCode").value.split("zugang=").pop().trim().split(/\s/)[0]); $("loginCode").value = ""; } catch (e) { msg("loginStatus", e.message); }
   $("loginBtn").disabled = false;
 }
 async function logout() {
-  if (!confirm("Wirklich abmelden? Für dieses Gerät brauchst du danach einen neuen Zugangslink.")) return;
+  if (!confirm("Wirklich abmelden? Mit deinem Link kommst du jederzeit wieder rein.")) return;
   await sb.auth.signOut({ scope: "local" });
-  localStorage.removeItem("fs3_cache"); localStorage.removeItem("fs3_history");
+  localStorage.removeItem("fs3_cache"); localStorage.removeItem("fs3_history"); localStorage.removeItem("fs3_link");
+  history.replaceState(null, "", location.pathname + location.search);
   Object.assign(S, { user: null, me: null, profiles: [], products: new Map() });
   $("resultArea").innerHTML = ""; setStatus(""); showLogin("Abgemeldet.");
 }
@@ -994,7 +999,7 @@ async function loadPeople() {
   try {
     const { people } = await access({ action: "people" });
     $("peopleList").innerHTML = people.map(p => `<div class="card"><strong>${esc(p.name)}</strong><br><span class="muted">${p.role === "viewer" ? "sieht alle Profile" : "sieht nur das eigene Profil"}, ${p.active ? "hat Zugang" : "noch kein Zugang"}</span>
-      <div class="row" style="margin:10px 0 0"><button class="btn btn-outline" style="margin:0" data-invite="${esc(p.id)}">Zugangslink</button>${p.active && !p.is_admin ? `<button class="btn btn-outline" style="margin:0" data-lock="${esc(p.id)}">Sperren</button>` : ""}</div><div data-out="${esc(p.id)}"></div></div>`).join("");
+      <div class="row" style="margin:10px 0 0"><button class="btn btn-outline" style="margin:0" data-invite="${esc(p.id)}">Link erstellen</button>${p.active && !p.is_admin ? `<button class="btn btn-outline" style="margin:0" data-lock="${esc(p.id)}">Sperren</button>` : ""}</div><div data-out="${esc(p.id)}"></div></div>`).join("");
     for (const p of people) {
       $("peopleList").querySelector(`[data-invite="${p.id}"]`).onclick = () => invite(p);
       const l = $("peopleList").querySelector(`[data-lock="${p.id}"]`); if (l) l.onclick = () => lock(p);
@@ -1007,15 +1012,15 @@ async function invite(p) {
   try {
     const { code } = await access({ action: "invite", person: p.id });
     const pretty = code.match(/.{5}/g).join("-"), link = `${location.origin}${location.pathname}#zugang=${pretty}`;
-    const text = `FoodScanner-Zugang für ${p.name}: ${link}\nCode, falls der Link nicht passt: ${pretty}\nGilt 7 Tage und für genau ein Gerät.`;
-    out.innerHTML = `<p class="muted">Gilt 7 Tage und für genau ein Gerät. Nur direkt an ${esc(p.name)} schicken.</p><textarea readonly style="min-height:110px" aria-label="Zugangslink">${esc(text)}</textarea><button class="btn btn-primary" style="margin:8px 0 0">${navigator.share ? "Teilen" : "Kopieren"}</button>`;
+    const text = `FoodScanner für ${p.name}: ${link}\nEinfach antippen. Der Link gilt dauerhaft, bitte nicht weitergeben.`;
+    out.innerHTML = `<p class="muted">Gilt dauerhaft und auf jedem Gerät. Wer ihn hat, kommt rein.</p><textarea readonly style="min-height:110px" aria-label="Zugangslink">${esc(text)}</textarea><button class="btn btn-primary" style="margin:8px 0 0">${navigator.share ? "Teilen" : "Kopieren"}</button>`;
     out.querySelector("button").onclick = async ev => {
       try { if (navigator.share) await navigator.share({ text }); else { await navigator.clipboard.writeText(text); ev.target.textContent = "Kopiert"; } } catch (e) { out.querySelector("textarea").select(); }
     };
   } catch (e) { out.textContent = e.message; }
 }
 async function lock(p) {
-  if (!confirm(`Zugang für ${p.name} auf allen Geräten sperren? Das Profil bleibt erhalten.`)) return;
+  if (!confirm(`Zugang für ${p.name} auf allen Geräten sperren? Alle bisherigen Links werden ungültig, das Profil bleibt erhalten.`)) return;
   try { await access({ action: "lock", person: p.id }); } catch (e) { alert(e.message); }
   loadPeople();
 }
