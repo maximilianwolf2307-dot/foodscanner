@@ -218,7 +218,7 @@ details summary::-webkit-details-marker{display:none}
   <p class="muted">Foto-Lesefunktion</p><p id="readerStatus">Prüfe ...</p>
   <button class="link" id="readerTest">Lesefunktion testen</button><br>
   <button class="link" id="logoutBtn">Von diesem Gerät abmelden</button>
-  <p class="muted">FoodScanner 3.7</p>
+  <p class="muted">FoodScanner 3.8</p>
 </main>
 
 <nav id="nav" aria-label="Bereiche" hidden><div>
@@ -842,7 +842,7 @@ function compareReads(a, b) {
 }
 
 // ----------------------- Erfassen -----------------------
-let editPhoto = null, editReaders = "", editReturn = null, editBusy = false, editOther = "";
+let editPhoto = null, editReaders = "", editReturn = null, editBusy = false, editOther = "", editRun = 0, editTouched = false;
 // Direkt in die Kamera: Barcode ist bekannt, Name und Zutaten liest die KI vom Foto.
 function capture(code) { openEditor(code); $("edPhotoInput").click(); }
 const editText = () => [$("edText").value.trim(), $("edGerman").value.trim()].filter(Boolean).join("\n");
@@ -859,6 +859,7 @@ function openEditor(code, text) {
   editReturn = $("listView").hidden ? showScanner : showList;
   const p = S.products.get(codeKey(cleanCode(code)));
   hideAllViews(); $("editView").hidden = false; setTab("editView"); msg("editStatus", "");
+  editRun++; editTouched = false; setBusy(false); $("edSpin").hidden = true;
   editPhoto = null; editOther = ""; editReaders = p ? p.readers : "";
   const off = !p && offMeta.code === codeKey(cleanCode(code)) ? offMeta : {};
   $("edCode").value = code || ""; $("edName").value = p ? p.name : (off.name || "").slice(0, 120); $("edShop").value = p ? p.shop : (off.shop || "").slice(0, 60);
@@ -873,25 +874,31 @@ function toggleGerman() {
 function setBusy(b) { editBusy = b; $("edSaveBtn").disabled = $("edPhotoBtn").disabled = b; }
 async function editorPhoto(file) {
   if (editBusy) return;
-  setBusy(true);
+  setBusy(true); editTouched = false;
+  const run = ++editRun;
   let blob;
   try { blob = await toJpeg(file, 2000); } catch (e) { setBusy(false); return msg("editStatus", "Das Foto konnte nicht geöffnet werden."); }
   editPhoto = blob;
   const img = new Image(); img.alt = "Aufgenommenes Foto"; img.style.cssText = "width:100%;border-radius:10px;margin:10px 0"; img.src = URL.createObjectURL(blob);
   $("edPreview").replaceChildren(img); $("edDiff").innerHTML = ""; editReaders = ""; editOther = "";
   $("edText").value = $("edGerman").value = ""; $("edMore").open = false; renderEdit(); $("edSpin").hidden = false; window.scrollTo(0, 0);
-  msg("editStatus", "Zwei KIs lesen die Zutatenliste. Das kann bis zu einer Minute dauern ...");
-  try {
-    const readers = await callReader({ action: "read", image: await toBase64(blob) });
-    if (editPhoto === blob) showReads(readers);
-  } catch (e) { $("edMore").open = true; msg("editStatus", e.message + " Du kannst den Text unten auch abtippen."); }
-  $("edSpin").hidden = true;
-  setBusy(false);
+  msg("editStatus", "Die Zutatenliste wird gelesen ...");
+  // Das erste Ergebnis erscheint sofort. Speichern geht erst, wenn die zweite KI gegengelesen hat oder ausfällt.
+  const image = await toBase64(blob);
+  const one = (only, name) => withTimeout(callReader({ action: "read", only, image }), 55000).then(r => r[0]).catch(e => ({ name, ok: false, error: e.message }));
+  const first = one("first", "Gemini"), second = one("second", "Zweite KI");
+  first.then(r => { if (run === editRun && r.ok && r.text) { showReads([r]); if (editBusy) msg("editStatus", "Gelesen. Eine zweite KI liest gerade gegen ..."); } });
+  const [a, b] = await Promise.all([first, second]);
+  if (run !== editRun) return;
+  $("edSpin").hidden = true; setBusy(false);
+  showReads(a.name === b.name && a.ok ? [a, { name: "Zweite KI", ok: false, error: "gerade nicht verfügbar" }] : [a, b]);
 }
 function showReads(readers) {
   const ok = readers.filter(r => r.ok && r.text), failed = readers.filter(r => !ok.includes(r));
   const why = failed.map(r => `${r.name}: ${r.error || "kein Text"}`).join(", ");
-  if (!ok.length) return msg("editStatus", `Keine KI konnte die Liste lesen (${why}). Bitte noch einmal fotografieren, möglichst nah und ohne Spiegelung.`);
+  // Hat jemand den Text schon korrigiert, bleibt er stehen. Die Warnungen der KIs zählen trotzdem weiter mit.
+  if (editTouched) { editOther = ok.flatMap(r => [r.text, r.german]).filter(Boolean).join("\n"); msg("editStatus", "Dein Text bleibt stehen. Bitte noch einmal mit der Packung vergleichen."); return renderEdit(); }
+  if (!ok.length) return $("edMore").open = true, msg("editStatus", `Keine KI konnte die Liste lesen (${why}). Bitte noch einmal fotografieren, möglichst nah und ohne Spiegelung.`);
   const meta = k => (ok.map(r => r[k]).find(Boolean) || "");
   if (!$("edName").value.trim()) $("edName").value = meta("product");
   if (!$("edShop").value.trim()) $("edShop").value = meta("brand");
@@ -1087,7 +1094,7 @@ async function testReaders() {
   $("readerTest").disabled = true; $("readerStatus").textContent = "Beide KIs lesen ein Beispieletikett ...";
   try {
     const r = await fetch("test-etikett.jpg"); if (!r.ok) throw new Error("Das Beispieletikett fehlt.");
-    const readers = await callReader({ action: "read", image: await toBase64(await r.blob()) });
+    const image = await toBase64(await r.blob()), readers = (await Promise.all(["first", "second"].map(only => callReader({ action: "read", only, image })))).flat();
     $("readerStatus").textContent = readers.map(x => {
       if (!x.ok) return `${x.name}: ${x.error}`;
       const d = compareReads(TEST_TEXT, x.text.replace(/^\s*Zutaten\s*:?/i, "")), bad = [...d.a, ...d.b];
@@ -1120,7 +1127,7 @@ onFile("photoInput", f => { offMeta = {}; openEditor(""); editorPhoto(f); });
 onFile("barcodePhotoInput", decodeBarcodeFromFile);
 onFile("edPhotoInput", editorPhoto);
 $("edPhotoBtn").onclick = () => $("edPhotoInput").click();
-$("edText").oninput = $("edGerman").oninput = () => { editReaders = "von Hand bearbeitet"; renderEdit(); };
+$("edText").oninput = $("edGerman").oninput = () => { editReaders = "von Hand bearbeitet"; editTouched = true; renderEdit(); };
 $("edSaveBtn").onclick = saveProduct; $("editBackBtn").onclick = () => editReturn();
 $("listSearch").oninput = renderList; $("addBtn").onclick = () => { newScan(); $("scanBtn").click(); };
 $("readerTest").onclick = testReaders; $("exportBtn").onclick = exportList;
