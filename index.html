@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="de" data-skin="swiss">
+<html lang="de">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -9,24 +9,14 @@
 <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect width=%22100%22 height=%22100%22 fill=%22%23111%22/><path d=%22M20 26h8v48h-8zM34 26h4v48h-4zM44 26h12v48H44zM62 26h4v48h-4zM72 26h8v48h-8z%22 fill=%22%23fff%22/></svg>">
 <link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect width=%22100%22 height=%22100%22 fill=%22%23111%22/><path d=%22M20 26h8v48h-8zM34 26h4v48h-4zM44 26h12v48H44zM62 26h4v48h-4zM72 26h8v48h-8z%22 fill=%22%23fff%22/></svg>">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<script>
-// Schriften werden nur für den gewählten Stil geladen. Ohne Netz greift die Systemschrift.
-const FONTS = { swiss: "Inter:wght@400;500;600;700", zinnober: "EB+Garamond:wght@400;500;600;700&family=Noto+Serif+SC:wght@600", archiv: "Noto+Serif:wght@400;600;700", cyber: "Rajdhani:wght@500;600;700" };
-function applySkin(k) {
-  if (!FONTS[k]) k = "swiss";
-  document.documentElement.dataset.skin = k;
-  const l = document.createElement("link"); l.rel = "stylesheet"; l.href = `https://fonts.googleapis.com/css2?family=${FONTS[k]}&display=swap`; document.head.appendChild(l);
-}
-let skin = "swiss"; try { skin = localStorage.getItem("fs3_skin") || skin; } catch (e) { /* gesperrt */ }
-applySkin(skin);
-</script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
 <style>
 /* ---------- Grundlage: Swiss Style, wie MaxOS ---------- */
 :root{color-scheme:light dark;
   --bg:light-dark(#fff,#111);--ink:light-dark(#111,#f2f2f2);--mute:light-dark(#666,#a3a3a3);--line:light-dark(#d9d9d9,#3a3a3a);--rule:var(--ink);
   --soft:light-dark(#f3f3f3,#1d1d1d);--field:transparent;--btn:var(--ink);--btnink:var(--bg);--finder:var(--ink);--finderink:var(--bg);
   --font:"Inter","Helvetica Neue",Helvetica,Arial,sans-serif;--head:var(--font);--hw:700;--ls:-.03em;--r:0px}
-/* Ergebnisfarben gelten in jedem Stil gleich, damit Rot immer dasselbe heißt. */
+/* Ergebnisfarben */
 .result{--c:light-dark(#e6e6e6,#333);--ci:light-dark(#111,#f2f2f2)}
 .result[data-status=danger]{--c:#c8001a;--ci:#fff}
 .result[data-status=maycontain]{--c:#ffb700;--ci:#111}
@@ -135,43 +125,6 @@ mark{background:#ffb700;color:#111;padding:0 3px}
 .disclaimer-box .btn{margin-top:20px}
 @media(prefers-reduced-motion:reduce){*{animation-duration:2s!important;transition:none!important}}
 
-/* ---------- Zinnoberpinsel ---------- */
-:root[data-skin=zinnober]{color-scheme:light;--bg:#f3e9d2;--ink:#231a14;--mute:#6f5d49;--line:#d3c19c;--rule:#a8231c;--soft:#e9dbba;--btn:#231a14;--btnink:#f3e9d2;--finder:#a8231c;--finderink:#f9efd9;--font:"EB Garamond","Noto Serif",Georgia,serif;--head:var(--font);--hw:500;--ls:-.01em}
-[data-skin=zinnober] body{font-size:18px;background-image:repeating-linear-gradient(90deg,transparent 0 39px,rgb(168 35 28/.07) 39px 40px)}
-[data-skin=zinnober] header h1{font-size:32px}
-[data-skin=zinnober] header h1::after{content:"食";font-family:"Noto Serif SC",serif;font-size:17px;font-weight:600;line-height:1;background:#a8231c;color:#f9efd9;padding:5px;margin-left:10px;border-radius:3px;display:inline-block;vertical-align:5px;letter-spacing:0}
-[data-skin=zinnober] .finder{box-shadow:inset 0 0 0 7px #a8231c,inset 0 0 0 8px #e2b663;font-size:30px}
-[data-skin=zinnober] .finder i{border-color:#e2b663;border-width:2px}
-[data-skin=zinnober] #nav button[aria-current=page]{border-top-color:#a8231c}
-[data-skin=zinnober] .result h3{font-size:37px}
-
-/* ---------- Android-Archiv ---------- */
-:root[data-skin=archiv]{color-scheme:light;--bg:#d1cdb7;--ink:#454138;--mute:#69644f;--line:#b0ab91;--soft:#c3bea4;--btn:#454138;--btnink:#d1cdb7;--finder:#454138;--finderink:#d1cdb7;--font:"Noto Serif",Georgia,serif;--head:var(--font);--hw:400;--ls:.01em}
-[data-skin=archiv] body{background-image:linear-gradient(rgb(69 65 56/.055) 1px,transparent 1px),linear-gradient(90deg,rgb(69 65 56/.055) 1px,transparent 1px);background-size:5px 5px}
-[data-skin=archiv] header h1{font-size:25px;text-shadow:3px 3px 0 rgb(69 65 56/.18)}
-[data-skin=archiv] .section-title{font-size:27px;text-shadow:3px 3px 0 rgb(69 65 56/.18)}
-[data-skin=archiv] .sub{background:var(--ink);color:var(--bg);border:0;padding:9px 12px;font-size:17px;text-shadow:none}
-[data-skin=archiv] .btn{text-align:left;display:flex;align-items:center;gap:12px;font-weight:400;border-width:1px}
-[data-skin=archiv] .btn::before{content:"";width:13px;height:13px;background:currentColor;flex:none}
-[data-skin=archiv] .finder{font-size:23px}
-[data-skin=archiv] .finder i{border-width:1px}
-[data-skin=archiv] #nav button[aria-current=page]{background:var(--ink);color:var(--bg)}
-[data-skin=archiv] .result h3{font-size:29px}
-[data-skin=archiv] #avoid{font-size:22px}
-
-/* ---------- Cyberpunk ---------- */
-:root[data-skin=cyber]{color-scheme:dark;--bg:#08080c;--ink:#e9f7f8;--mute:#8fa9ad;--line:#1f3b41;--rule:#00d9e8;--soft:#101820;--btn:#fcee0a;--btnink:#08080c;--finder:#fcee0a;--finderink:#08080c;--font:"Rajdhani","Arial Narrow",Arial,sans-serif;--head:var(--font);--hw:700;--ls:0}
-[data-skin=cyber] body{font-size:18px;font-weight:500;background-image:repeating-linear-gradient(0deg,rgb(0 217 232/.035) 0 1px,transparent 1px 4px)}
-[data-skin=cyber] header h1{font-size:32px;color:#fcee0a;text-shadow:2px 0 0 rgb(255 0 60/.75),-2px 0 0 rgb(0 217 232/.75)}
-[data-skin=cyber] .finder,[data-skin=cyber] .btn-primary{clip-path:polygon(0 0,100% 0,100% calc(100% - 18px),calc(100% - 18px) 100%,0 100%)}
-[data-skin=cyber] .finder{font-size:32px}
-[data-skin=cyber] .btn{font-weight:700}
-[data-skin=cyber] .btn-outline{color:#00d9e8;border-color:#00d9e8}
-[data-skin=cyber] input,[data-skin=cyber] textarea,[data-skin=cyber] select{border-color:#00d9e8}
-[data-skin=cyber] #nav button{font-size:15px}
-[data-skin=cyber] #nav button[aria-current=page]{color:#fcee0a;border-top-color:#fcee0a}
-[data-skin=cyber] .result h3{font-size:38px;line-height:1}
-[data-skin=cyber] .tick input{accent-color:#fcee0a}
 </style>
 </head>
 <body>
@@ -251,10 +204,9 @@ mark{background:#ffb700;color:#111;padding:0 3px}
   </div>
   <div id="adminBox" hidden><h3 class="sub">Zugänge</h3><div id="peopleList">Lade ...</div></div>
   <h3 class="sub">App</h3>
-  <label class="fld" for="skin">Stil</label><select id="skin"><option value="swiss">Swiss Style</option><option value="zinnober">Zinnoberpinsel</option><option value="archiv">Android-Archiv</option><option value="cyber">Cyberpunk</option></select>
-  <p class="muted" style="padding-top:18px">Foto-Lesefunktion</p><p id="readerStatus">Prüfe ...</p>
+  <p class="muted">Foto-Lesefunktion</p><p id="readerStatus">Prüfe ...</p>
   <button class="link" id="logoutBtn">Von diesem Gerät abmelden</button>
-  <p class="muted">FoodScanner 3.2</p>
+  <p class="muted">FoodScanner 3.3</p>
 </main>
 
 <nav id="nav" aria-label="Bereiche" hidden><div>
@@ -1079,8 +1031,7 @@ async function checkReaders() {
 $("loginForm").onsubmit = login;
 $("logoutBtn").onclick = logout;
 $("newSeverity").innerHTML = levelOptions("ALLERGIE");
-$("skin").value = document.documentElement.dataset.skin;
-$("skin").onchange = e => { localStorage.setItem("fs3_skin", e.target.value); applySkin(e.target.value); };
+try { localStorage.removeItem("fs3_skin"); } catch (e) { /* gesperrt */ }
 $("navScan").onclick = newScan; $("listBtn").onclick = showList; $("historyBtn").onclick = showHistory; $("navBtn").onclick = showProfile;
 $("acceptDisclaimerBtn").onclick = () => { write("disclaimerOK", 1); $("disclaimerOverlay").hidden = true; };
 $("scanBtn").onclick = startScan; $("cancelScanBtn").onclick = stopScan;
