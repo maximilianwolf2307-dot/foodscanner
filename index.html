@@ -105,6 +105,11 @@ mark{background:#ffb700;color:#111;padding:0 3px}
 .tick input{width:26px;height:26px;flex:none;accent-color:var(--ink)}
 #edPreview img,#photoBox img{border-radius:var(--r)!important}
 
+details summary{min-height:48px;display:flex;align-items:center;cursor:pointer;font-weight:500;text-decoration:underline;text-underline-offset:4px;list-style:none}
+details summary::-webkit-details-marker{display:none}
+#edConfirm{margin-top:18px}
+#edMore{margin-top:12px;border-top:1px solid var(--line)}
+
 /* Navigation unten */
 #nav{position:fixed;inset:auto 0 0;background:var(--bg);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:10}
 #nav div{max-width:600px;margin:0 auto;display:grid;grid-template-columns:repeat(4,1fr)}
@@ -147,7 +152,7 @@ mark{background:#ffb700;color:#111;padding:0 3px}
   <input type="file" id="photoInput" accept="image/*" capture="environment" hidden>
   <input type="file" id="barcodePhotoInput" accept="image/*" capture="environment" hidden>
   <div class="row"><input type="tel" id="barcodeInput" aria-label="Barcode" placeholder="oder Nummer eintippen"><button class="btn btn-outline" id="lookupBtn">Prüfen</button></div>
-  <button class="link" id="photoBtn">Neues Produkt per Foto erfassen</button>
+  <button class="link" id="photoBtn">Ohne Barcode: nur Zutaten fotografieren</button>
   <div id="spinner" class="spinner" hidden></div>
   <div id="status" class="card" role="status" hidden></div>
   <div id="resultArea"></div>
@@ -161,7 +166,7 @@ mark{background:#ffb700;color:#111;padding:0 3px}
 <main id="listView" hidden>
   <h2 class="section-title">Unsere Produkte</h2>
   <p class="lead" id="listCount"></p>
-  <button class="btn btn-primary" id="addBtn">Produkt erfassen</button>
+  <button class="btn btn-primary" id="addBtn">Neues Produkt scannen</button>
   <input type="text" id="listSearch" aria-label="Suchen" placeholder="Name, Laden oder Barcode suchen" style="margin:8px 0 18px">
   <div id="listItems"></div>
   <button class="link" id="exportBtn">Sicherung herunterladen (ohne Fotos)</button>
@@ -169,21 +174,27 @@ mark{background:#ffb700;color:#111;padding:0 3px}
 
 <main id="editView" hidden>
   <button class="link" id="editBackBtn">Abbrechen</button>
-  <h2 class="section-title">Packung prüfen</h2>
-  <button class="btn btn-primary" id="edPhotoBtn">Zutatenliste fotografieren</button>
+  <h2 class="section-title">Zutaten prüfen</h2>
   <input type="file" id="edPhotoInput" accept="image/*" capture="environment" hidden>
   <div id="editStatus" class="card" role="status" hidden></div>
+  <div id="edSpin" class="spinner" hidden></div>
+  <div id="edResult"></div>
+  <div id="edDiff"></div>
+  <div id="edConfirm" hidden>
+    <button class="btn btn-primary" id="edSaveBtn">Mit Packung verglichen, stimmt</button>
+    <p class="muted" style="margin-bottom:16px">Speichert das Produkt für euch alle. Erst danach kann es grün werden.</p>
+  </div>
+  <button class="btn btn-primary" id="edPhotoBtn">Zutatenliste fotografieren</button>
   <div id="edPreview"></div>
-  <label class="fld" for="edCode">Barcode</label><input type="tel" id="edCode" placeholder="8 bis 14 Ziffern">
+  <details id="edMore"><summary>Name, Barcode oder Text ändern</summary>
   <label class="fld" for="edName">Produktname</label><input type="text" id="edName" maxlength="120">
   <label class="fld" for="edShop">Laden oder Marke</label><input type="text" id="edShop" maxlength="60" list="shops">
   <datalist id="shops"><option>Hofer</option><option>Billa</option><option>Spar</option><option>Lidl</option><option>Penny</option><option>dm</option><option>Aldi Süd</option><option>Rewe</option><option>Migros</option></datalist>
+  <label class="fld" for="edCode">Barcode</label><input type="tel" id="edCode" placeholder="8 bis 14 Ziffern">
   <label class="fld" for="edText">Zutatenliste mit allen Hinweisen „Kann … enthalten“</label><textarea id="edText" maxlength="8000"></textarea>
   <div id="germanBox" hidden><label class="fld" for="edGerman">Deutsche Übersetzung</label><textarea id="edGerman" maxlength="8000"></textarea>
     <p class="muted">Ohne Übersetzung wird ein fremdsprachiges Produkt nie grün.</p></div>
-  <div id="edDiff" style="margin-top:18px"></div>
-  <label class="tick"><input type="checkbox" id="edOk"> <span>Ich habe den Text Wort für Wort mit der Packung verglichen, auch die Spurenhinweise.</span></label>
-  <button class="btn btn-primary" id="edSaveBtn">Speichern</button>
+  </details>
 </main>
 
 <main id="profileView" hidden>
@@ -205,8 +216,9 @@ mark{background:#ffb700;color:#111;padding:0 3px}
   <div id="adminBox" hidden><h3 class="sub">Zugänge</h3><div id="peopleList">Lade ...</div></div>
   <h3 class="sub">App</h3>
   <p class="muted">Foto-Lesefunktion</p><p id="readerStatus">Prüfe ...</p>
+  <button class="link" id="readerTest">Lesefunktion testen</button><br>
   <button class="link" id="logoutBtn">Von diesem Gerät abmelden</button>
-  <p class="muted">FoodScanner 3.5</p>
+  <p class="muted">FoodScanner 3.6</p>
 </main>
 
 <nav id="nav" aria-label="Bereiche" hidden><div>
@@ -722,9 +734,9 @@ function validEan(c) {
 const codeKey = c => /^\d{12}$/.test(c) ? "0" + c : c;
 // Ladeninterne Nummern können in einem anderen Laden ein anderes Produkt sein.
 const isStoreCode = c => /^2\d{12}$/.test(c) || /^[02]\d{7}$/.test(c);
-const editBtn = (code, label) => `<button class="btn btn-primary" style="margin:14px 0 0" onclick="openEditor('${esc(code)}')">${label}</button>`;
+const editBtn = (code, label) => `<button class="btn btn-primary" style="margin:14px 0 0" onclick="capture('${esc(code)}')">${label}</button>`;
 
-let lookupNo = 0;
+let lookupNo = 0, offMeta = {};
 async function lookup(raw) {
   const code = codeKey(cleanCode(raw));
   $("resultArea").innerHTML = ""; $("scanView").classList.add("done"); window.scrollTo(0, 0);
@@ -756,7 +768,7 @@ function showOwn(p) {
     `<div class="card"><h3>Zutaten</h3><pre>${esc(p.ingredients)}</pre>${p.ingredients_de ? `<p class="muted" style="margin-top:12px">Deutsch</p><pre>${esc(p.ingredients_de)}</pre>` : ""}
      <p class="muted" style="margin-top:12px">Geprüft am ${dateDe(p.checked_at)}${p.checked_by_name ? " von " + esc(p.checked_by_name) : ""}${p.readers ? ", " + esc(p.readers) : ""}</p>
      ${p.photo_path ? `<button class="link" onclick="showPhoto('${esc(p.code)}')">Foto der Packung zeigen</button><div id="photoBox"></div>` : `<p class="muted">Kein Foto hinterlegt.</p>`}</div>` +
-    editBtn(p.code, "Neu prüfen oder bearbeiten"));
+    editBtn(p.code, "Packung neu fotografieren") + `<button class="link" onclick="openEditor('${esc(p.code)}')">Name oder Text ändern</button>`);
 }
 async function showPhoto(code) {
   const p = S.products.get(code), box = $("photoBox");
@@ -776,13 +788,14 @@ async function lookupOff(code, no) {
     if (!r.ok && r.status !== 404) throw new Error("HTTP " + r.status);
     j = await r.json();
   } catch (e) {
-    if (no === lookupNo) setStatus(`Weder in eurer Liste, noch ist Open Food Facts erreichbar. Das sagt nichts über das Produkt aus.${editBtn(code, "Produkt erfassen")}`);
+    if (no === lookupNo) setStatus(`Weder in eurer Liste, noch ist Open Food Facts erreichbar. Das sagt nichts über das Produkt aus.${editBtn(code, "Zutatenliste fotografieren")}`);
     return;
   }
   if (no !== lookupNo) return;
   if (j.status !== 1 || !j.product)
-    return setStatus(`Dieses Produkt ist noch nicht bekannt (${esc(code)}).<br>Einmal erfassen, danach erkennt es der Scanner bei allen von euch.${editBtn(code, "Produkt erfassen")}`);
+    return setStatus(`Dieses Produkt kennt noch niemand. Mach ein Foto der Zutatenliste, den Rest füllt die KI aus.${editBtn(code, "Zutatenliste fotografieren")}`);
   const p = j.product, name = p.product_name_de || p.product_name || "Unbekanntes Produkt";
+  offMeta = { code, name: p.product_name_de || p.product_name || "", shop: p.brands || "" };
   const text = (p.ingredients_text_de || p.ingredients_text || "").trim();
   let german = p.ingredients_text_de ? !looksForeign(text) : looksGerman(text), extra = "";
   if (text.length >= 3 && !german && !S.offline) {
@@ -798,7 +811,7 @@ async function lookupOff(code, no) {
   finish(code, name, productHead(name, p.brands) + resultCards(info) + notes(info) +
     `<div class="card"><h3>Zutaten</h3><pre>${esc(text || "Keine Zutatenliste hinterlegt.")}</pre>${extra ? `<p class="muted" style="margin-top:12px">Übersetzung (KI)</p><pre>${esc(extra)}</pre>` : ""}
      <p class="muted" style="margin-top:12px">Quelle: <a href="https://world.openfoodfacts.org/product/${code}" target="_blank" rel="noopener">Open Food Facts</a> (<a href="https://opendatacommons.org/licenses/odbl/1.0/" target="_blank" rel="noopener">ODbL</a>), von Freiwilligen erfasst</p></div>` +
-    editBtn(code, "Mit Packung prüfen und speichern"));
+    editBtn(code, "Zutatenliste fotografieren"));
 }
 
 // Verlauf: nur Name und Code, nie ein altes Ergebnis.
@@ -829,16 +842,29 @@ function compareReads(a, b) {
 }
 
 // ----------------------- Erfassen -----------------------
-let editPhoto = null, editReaders = "", editReturn = null, editBusy = false;
+let editPhoto = null, editReaders = "", editReturn = null, editBusy = false, editOther = "";
+// Direkt in die Kamera: Barcode ist bekannt, Name und Zutaten liest die KI vom Foto.
+function capture(code) { openEditor(code); $("edPhotoInput").click(); }
+const editText = () => [$("edText").value.trim(), $("edGerman").value.trim()].filter(Boolean).join("\n");
+const editInfo = extra => { const t = $("edText").value; return { text: editText() + (extra ? "\n" + extra : ""), source: "photo", language: looksGerman(t) || !!$("edGerman").value.trim() || t.trim().length < 25 }; };
+// Vorschau: gewarnt wird, sobald auch nur eine der beiden KIs etwas gelesen hat.
+function renderEdit() {
+  const has = $("edText").value.trim().length > 2;
+  $("edResult").innerHTML = has ? resultCards(editInfo(editOther)) + `<div class="card" style="border:0"><h3>Gelesener Text</h3><pre>${esc($("edText").value)}</pre>${$("edGerman").value.trim() ? `<p class="muted" style="margin-top:12px">Deutsch</p><pre>${esc($("edGerman").value)}</pre>` : ""}</div>` : "";
+  $("edConfirm").hidden = !has; $("edPhotoBtn").textContent = has || editPhoto ? "Neues Foto machen" : "Zutatenliste fotografieren";
+  $("edPhotoBtn").className = "btn " + (has ? "btn-outline" : "btn-primary");
+  toggleGerman();
+}
 function openEditor(code, text) {
   editReturn = $("listView").hidden ? showScanner : showList;
   const p = S.products.get(codeKey(cleanCode(code)));
   hideAllViews(); $("editView").hidden = false; setTab("editView"); msg("editStatus", "");
-  editPhoto = null; editReaders = p ? p.readers : "";
-  $("edCode").value = code || ""; $("edName").value = p ? p.name : ""; $("edShop").value = p ? p.shop : "";
+  editPhoto = null; editOther = ""; editReaders = p ? p.readers : "";
+  const off = !p && offMeta.code === codeKey(cleanCode(code)) ? offMeta : {};
+  $("edCode").value = code || ""; $("edName").value = p ? p.name : (off.name || "").slice(0, 120); $("edShop").value = p ? p.shop : (off.shop || "").slice(0, 60);
   $("edText").value = text || (p ? p.ingredients : ""); $("edGerman").value = p ? p.ingredients_de : "";
-  $("edOk").checked = false; $("edDiff").innerHTML = ""; $("edPreview").innerHTML = "";
-  toggleGerman(); window.scrollTo(0, 0);
+  $("edDiff").innerHTML = ""; $("edPreview").innerHTML = ""; $("edMore").open = !!p;
+  renderEdit(); window.scrollTo(0, 0);
 }
 function toggleGerman() {
   const t = $("edText").value;
@@ -847,51 +873,59 @@ function toggleGerman() {
 function setBusy(b) { editBusy = b; $("edSaveBtn").disabled = $("edPhotoBtn").disabled = b; }
 async function editorPhoto(file) {
   if (editBusy) return;
-  setBusy(true); $("edOk").checked = false;
+  setBusy(true);
   let blob;
   try { blob = await toJpeg(file, 2000); } catch (e) { setBusy(false); return msg("editStatus", "Das Foto konnte nicht geöffnet werden."); }
   editPhoto = blob;
   const img = new Image(); img.alt = "Aufgenommenes Foto"; img.style.cssText = "width:100%;border-radius:10px;margin:10px 0"; img.src = URL.createObjectURL(blob);
-  $("edPreview").replaceChildren(img); $("edDiff").innerHTML = ""; editReaders = "";
-  msg("editStatus", "Zwei KIs lesen die Zutatenliste unabhängig voneinander. Das kann bis zu einer Minute dauern ...");
+  $("edPreview").replaceChildren(img); $("edDiff").innerHTML = ""; editReaders = ""; editOther = "";
+  $("edText").value = $("edGerman").value = ""; $("edMore").open = false; renderEdit(); $("edSpin").hidden = false; window.scrollTo(0, 0);
+  msg("editStatus", "Zwei KIs lesen die Zutatenliste. Das kann bis zu einer Minute dauern ...");
   try {
     const readers = await callReader({ action: "read", image: await toBase64(blob) });
     if (editPhoto === blob) showReads(readers);
-  } catch (e) { msg("editStatus", e.message + " Du kannst den Text auch abtippen."); }
+  } catch (e) { $("edMore").open = true; msg("editStatus", e.message + " Du kannst den Text unten auch abtippen."); }
+  $("edSpin").hidden = true;
   setBusy(false);
 }
 function showReads(readers) {
   const ok = readers.filter(r => r.ok && r.text), failed = readers.filter(r => !ok.includes(r));
   const why = failed.map(r => `${r.name}: ${r.error || "kein Text"}`).join(", ");
-  if (!ok.length) return msg("editStatus", `Keine KI konnte die Liste lesen (${why}). Bitte neu fotografieren oder abtippen.`);
+  if (!ok.length) return msg("editStatus", `Keine KI konnte die Liste lesen (${why}). Bitte noch einmal fotografieren, möglichst nah und ohne Spiegelung.`);
+  const meta = k => (ok.map(r => r[k]).find(Boolean) || "");
+  if (!$("edName").value.trim()) $("edName").value = meta("product");
+  if (!$("edShop").value.trim()) $("edShop").value = meta("brand");
   $("edText").value = ok[0].text; $("edGerman").value = ok[0].german || "";
   if (ok.length === 1) {
     editReaders = `nur von ${ok[0].name} gelesen`;
     msg("editStatus", `Nur ${ok[0].name} konnte lesen (${why}). Bitte besonders genau vergleichen.`);
   } else {
+    editOther = [ok[1].text, ok[1].german].filter(Boolean).join("\n");
     const d = compareReads(ok[0].text, ok[1].text);
     if (!d.a.length && !d.b.length) {
       editReaders = `${ok[0].name} und ${ok[1].name} einig`;
-      msg("editStatus", "Beide KIs haben dasselbe gelesen. Bitte trotzdem mit der Packung vergleichen.");
+      editOther = ""; msg("editStatus", "Beide KIs haben dasselbe gelesen.");
     } else {
       editReaders = `${ok[0].name} und ${ok[1].name} uneinig, von Hand geprüft`;
       const mark = (t, list) => { const set = new Set(list.map(fold)); return t.split(/([\p{L}\p{N}]+)/u).map(w => set.has(fold(w)) && w ? `<mark>${esc(w)}</mark>` : esc(w)).join(""); };
-      $("edDiff").innerHTML = `<div class="card diff"><h3>Die KIs lesen unterschiedlich</h3><p class="muted">Vergleiche die markierten Wörter mit der Packung und korrigiere den Text oben.</p>` +
+      $("edDiff").innerHTML = `<div class="card diff"><h3>Die KIs lesen unterschiedlich</h3><p class="muted">Vergleiche die markierten Wörter mit der Packung. Gespeichert wird der Text von ${esc(ok[0].name)}.</p>` +
         [[ok[0], d.a], [ok[1], d.b]].map(([r, l]) => `<b>${esc(r.name)}</b><pre>${mark(r.text, l)}</pre>`).join("") + `</div>`;
-      msg("editStatus", "Die beiden KIs sind sich nicht einig. Bitte die markierten Stellen prüfen.");
+      msg("editStatus", "Die beiden KIs sind sich nicht einig. Bitte die markierten Wörter prüfen.");
     }
   }
-  toggleGerman();
+  if (/unleserlich/i.test(editText())) { $("edMore").open = true; msg("editStatus", "Ein Teil ist nicht lesbar. Am besten ein neues Foto machen, oder die Stellen mit [UNLESERLICH] unten ergänzen."); }
+  renderEdit();
 }
 async function saveProduct() {
   if (editBusy) return;
-  const code = codeKey(cleanCode($("edCode").value)), name = $("edName").value.trim(), ingredients = $("edText").value.trim(), ingredients_de = $("edGerman").value.trim();
-  const stop = !validEan(code) ? "Der Barcode ist ungültig. Bitte die Ziffern vergleichen."
-    : !name ? "Bitte einen Produktnamen eintragen."
+  const code = codeKey(cleanCode($("edCode").value)), name = $("edName").value.trim() || "Produkt " + code.slice(-4), ingredients = $("edText").value.trim(), ingredients_de = $("edGerman").value.trim();
+  const stop = !validEan(code) ? code ? "Der Barcode ist ungültig. Bitte die Ziffern vergleichen." : "Zum Speichern fehlt der Barcode. Trag ihn unten ein, oder brich ab und scanne ihn zuerst."
     : ingredients.length < 3 ? "Bitte die Zutatenliste eintragen."
-    : /unleserlich/i.test(ingredients + ingredients_de) ? "Bitte die mit [UNLESERLICH] markierten Stellen von der Packung ergänzen."
-    : !$("edOk").checked ? "Bitte den Text mit der Packung vergleichen und das Häkchen setzen." : "";
-  if (stop) return msg("editStatus", stop), $("editStatus").scrollIntoView({ block: "center" });
+    : /unleserlich/i.test(ingredients + ingredients_de) ? "Bitte die mit [UNLESERLICH] markierten Stellen von der Packung ergänzen." : "";
+  if (stop) return $("edMore").open = true, msg("editStatus", stop), $("editStatus").scrollIntoView({ block: "center" });
+  // Hat nur die andere KI ein Allergen gelesen, darf es nicht unbemerkt verschwinden.
+  const lost = editOther && S.profiles.flatMap(p => { const kept = new Map(assess(editInfo(), p).matches.map(m => [m.label, m.lvl])); return assess(editInfo(editOther), p).matches.filter(m => !(kept.get(m.label) >= m.lvl)).map(m => m.label); });
+  if (lost && lost.length && !confirm(`Eine KI hat gelesen: ${[...new Set(lost)].join(", ")}. Im gespeicherten Text steht das nicht oder schwächer. Hast du auf der Packung nachgesehen, dass es wirklich nicht drin ist?`)) return;
   setBusy(true); msg("editStatus", "Speichere ...");
   try {
     await ensure();
@@ -1047,6 +1081,12 @@ async function lock(p) {
   try { await access({ action: "lock", person: p.id }); } catch (e) { alert(e.message); }
   loadPeople();
 }
+async function testReaders() {
+  $("readerTest").disabled = true; $("readerStatus").textContent = "Teste beide KIs ...";
+  try { $("readerStatus").textContent = (await callReader({ action: "test" })).map(r => `${r.name}: ${r.ok ? "funktioniert" : r.error}`).join(" · "); }
+  catch (e) { $("readerStatus").textContent = e.message; }
+  $("readerTest").disabled = false;
+}
 async function checkReaders() {
   try {
     const { data, error } = await sb.functions.invoke("read-label", { body: { action: "status" } });
@@ -1067,14 +1107,14 @@ $("lookupBtn").onclick = () => lookup($("barcodeInput").value);
 $("barcodeInput").addEventListener("keydown", e => { if (e.key === "Enter") lookup(e.target.value); });
 $("photoBtn").onclick = () => $("photoInput").click();
 const onFile = (id, fn) => $(id).onchange = e => { const f = e.target.files[0]; e.target.value = ""; if (f) fn(f); };
-onFile("photoInput", f => { openEditor(""); editorPhoto(f); });
+onFile("photoInput", f => { offMeta = {}; openEditor(""); editorPhoto(f); });
 onFile("barcodePhotoInput", decodeBarcodeFromFile);
 onFile("edPhotoInput", editorPhoto);
 $("edPhotoBtn").onclick = () => $("edPhotoInput").click();
-$("edText").oninput = () => { $("edOk").checked = false; toggleGerman(); };
-$("edGerman").oninput = () => { $("edOk").checked = false; };
+$("edText").oninput = $("edGerman").oninput = () => { editReaders = "von Hand bearbeitet"; renderEdit(); };
 $("edSaveBtn").onclick = saveProduct; $("editBackBtn").onclick = () => editReturn();
-$("listSearch").oninput = renderList; $("addBtn").onclick = () => openEditor(""); $("exportBtn").onclick = exportList;
+$("listSearch").oninput = renderList; $("addBtn").onclick = () => { newScan(); $("scanBtn").click(); };
+$("readerTest").onclick = testReaders; $("exportBtn").onclick = exportList;
 $("importOldBtn").onclick = importOld; $("addCustomBtn").onclick = addCustom;
 if (!read("disclaimerOK", 0)) $("disclaimerOverlay").hidden = false;
 boot();
