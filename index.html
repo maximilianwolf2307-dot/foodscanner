@@ -206,7 +206,7 @@ mark{background:#ffb700;color:#111;padding:0 3px}
   <h3 class="sub">App</h3>
   <p class="muted">Foto-Lesefunktion</p><p id="readerStatus">Prüfe ...</p>
   <button class="link" id="logoutBtn">Von diesem Gerät abmelden</button>
-  <p class="muted">FoodScanner 3.4</p>
+  <p class="muted">FoodScanner 3.5</p>
 </main>
 
 <nav id="nav" aria-label="Bereiche" hidden><div>
@@ -543,7 +543,14 @@ function stopScan() {
 
 // ----------------------- Verbindung & Daten -----------------------
 // Der Schlüssel ist ein öffentlicher Client-Schlüssel. Den Zugriff regeln Login und Datenbankregeln.
-const sb = supabase.createClient("https://qtndnhbhkaewqsgmipbn.supabase.co", "sb_publishable_XNZHWe52jnudVZme58PiAQ_MGWdHUey");
+const keep = new Map();
+let linkCode = null;
+const sb = supabase.createClient("https://qtndnhbhkaewqsgmipbn.supabase.co", "sb_publishable_XNZHWe52jnudVZme58PiAQ_MGWdHUey", { auth: { storage: {
+  // Safari kann den Speicher der Seite leeren, während sie offen ist. Darum liegt die Anmeldung zusätzlich im Arbeitsspeicher.
+  getItem: k => { let v = null; try { v = localStorage.getItem(k); } catch (e) { /* gesperrt */ } if (v !== null) keep.set(k, v); return v ?? keep.get(k) ?? null; },
+  setItem: (k, v) => { keep.set(k, v); try { localStorage.setItem(k, v); } catch (e) { /* gesperrt */ } },
+  removeItem: k => { keep.delete(k); try { localStorage.removeItem(k); } catch (e) { /* gesperrt */ } },
+} } });
 const RECHECK_DAYS = 90;
 const S = { user: null, me: null, profiles: [], products: new Map(), offline: false };
 const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } };
@@ -592,7 +599,7 @@ async function boot() {
     showLogin("Wird geöffnet ...");
     try { return await openLink(code); } catch (e) { if (!session && navigator.onLine) return showLogin(e.message); }
   }
-  if (session) return enter(session.user);
+  if (session) { linkCode = code; return enter(session.user); }
   // Kein Netz: mit dem letzten Stand weiterarbeiten, aber nur nach früherem Login auf diesem Gerät.
   if (!navigator.onLine && loadCache()) { setOffline(true); return showScanner(); }
   showLogin();
@@ -613,6 +620,7 @@ async function enter(user) {
 }
 function showLogin(text) { hideAllViews(); $("nav").hidden = true; $("loginView").hidden = false; setTab("loginView"); msg("loginStatus", text); }
 async function access(body) {
+  if (body.action !== "redeem") await ensure();
   const { data, error } = await withTimeout(sb.functions.invoke("access", { body }), 25000);
   if (error) {
     let m = "Keine Verbindung.";
@@ -621,11 +629,22 @@ async function access(body) {
   }
   return data;
 }
-async function openLink(code) {
+async function signIn(code) {
   const t = await access({ action: "redeem", code });
   const { data, error } = await sb.auth.verifyOtp({ token_hash: t.token_hash, type: t.type });
   if (error) throw error;
-  localStorage.setItem("fs3_link", code); await enter(data.user);
+  linkCode = code; try { localStorage.setItem("fs3_link", code); } catch (e) { /* gesperrt */ }
+  return data.user;
+}
+async function openLink(code) { await enter(await signIn(code)); }
+// Vor jedem Zugriff: Fehlt die Anmeldung, mit dem eigenen Link still neu anmelden, statt namenlos abgewiesen zu werden.
+let signingIn = null;
+async function ensure() {
+  if ((await sb.auth.getSession()).data.session) return;
+  let code = linkCode; try { code = code || localStorage.getItem("fs3_link"); } catch (e) { /* gesperrt */ }
+  if (!code) throw new Error("Du bist nicht mehr angemeldet. Bitte öffne deinen Link noch einmal.");
+  const user = await (signingIn = signingIn || signIn(code).finally(() => { signingIn = null; }));
+  if (S.user && user.id !== S.user.id) { await enter(user); throw new Error("Der Zugang hat gewechselt. Bitte noch einmal versuchen."); }
 }
 async function login(ev) {
   ev.preventDefault();
@@ -636,7 +655,7 @@ async function login(ev) {
 async function logout() {
   if (!confirm("Wirklich abmelden? Mit deinem Link kommst du jederzeit wieder rein.")) return;
   await sb.auth.signOut({ scope: "local" });
-  localStorage.removeItem("fs3_cache"); localStorage.removeItem("fs3_history"); localStorage.removeItem("fs3_link");
+  localStorage.removeItem("fs3_cache"); localStorage.removeItem("fs3_history"); localStorage.removeItem("fs3_link"); linkCode = null;
   history.replaceState(null, "", location.pathname + location.search);
   Object.assign(S, { user: null, me: null, profiles: [], products: new Map() });
   $("resultArea").innerHTML = ""; setStatus(""); showLogin("Abgemeldet.");
@@ -716,6 +735,7 @@ async function lookup(raw) {
   try {
     let own = S.products.get(code);
     try {
+      await withTimeout(ensure(), 8000);
       own = must(await withTimeout(sb.from("products").select("*").eq("code", code).maybeSingle(), 5000));
       own ? S.products.set(code, own) : S.products.delete(code);
       setOffline(false); saveCache();
@@ -790,6 +810,7 @@ function finish(code, name, html) {
 
 // ----------------------- KI-Lesen -----------------------
 async function callReader(body) {
+  await ensure();
   const { data, error } = await withTimeout(sb.functions.invoke("read-label", { body }), 130000);
   if (error) {
     let m = "Die Lesefunktion ist nicht erreichbar.";
@@ -873,6 +894,7 @@ async function saveProduct() {
   if (stop) return msg("editStatus", stop), $("editStatus").scrollIntoView({ block: "center" });
   setBusy(true); msg("editStatus", "Speichere ...");
   try {
+    await ensure();
     const old = S.products.get(code);
     let photo_path = old ? old.photo_path : null;
     if (editPhoto) {
@@ -935,7 +957,7 @@ function renderList() {
 async function deleteProduct(code) {
   const p = S.products.get(code);
   if (!p || !confirm(`„${p.name}“ für alle löschen?`)) return;
-  try { must(await sb.from("products").delete().eq("code", code)); S.products.delete(code); saveCache(); renderList(); }
+  try { await ensure(); must(await sb.from("products").delete().eq("code", code)); S.products.delete(code); saveCache(); renderList(); }
   catch (e) { alert("Nicht gelöscht: " + e.message); }
 }
 function exportList() {
@@ -954,6 +976,7 @@ function saveProfile(change) {
   put(next);
   saveChain = saveChain.then(async () => {
     try {
+      await ensure();
       must(await sb.from("people").update({ allergens: next.allergens, customs: next.customs, updated_at: new Date().toISOString() }).eq("id", next.id).select("id").single());
       saveCache(); msg("profileStatus", "Gespeichert.");
     } catch (e) { put(before); msg("profileStatus", "Nicht gespeichert, bitte erneut versuchen: " + e.message); $("profileStatus").scrollIntoView({ block: "center" }); }
