@@ -1,192 +1,280 @@
 <!DOCTYPE html>
-<html lang="de">
+<html lang="de" data-skin="swiss">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="theme-color" content="#1B5E20">
 <title>FoodScanner</title>
 <meta name="robots" content="noindex, nofollow">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🥗</text></svg>">
-<link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect width=%22100%22 height=%22100%22 fill=%22%232E7D32%22/><text x=%2250%22 y=%2268%22 font-size=%2255%22 text-anchor=%22middle%22>🥗</text></svg>">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect width=%22100%22 height=%22100%22 fill=%22%23111%22/><path d=%22M20 26h8v48h-8zM34 26h4v48h-4zM44 26h12v48H44zM62 26h4v48h-4zM72 26h8v48h-8z%22 fill=%22%23fff%22/></svg>">
+<link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect width=%22100%22 height=%22100%22 fill=%22%23111%22/><path d=%22M20 26h8v48h-8zM34 26h4v48h-4zM44 26h12v48H44zM62 26h4v48h-4zM72 26h8v48h-8z%22 fill=%22%23fff%22/></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<script>
+// Schriften werden nur für den gewählten Stil geladen. Ohne Netz greift die Systemschrift.
+const FONTS = { swiss: "Inter:wght@400;500;600;700", zinnober: "EB+Garamond:wght@400;500;600;700&family=Noto+Serif+SC:wght@600", archiv: "Noto+Serif:wght@400;600;700", cyber: "Rajdhani:wght@500;600;700" };
+function applySkin(k) {
+  if (!FONTS[k]) k = "swiss";
+  document.documentElement.dataset.skin = k;
+  const l = document.createElement("link"); l.rel = "stylesheet"; l.href = `https://fonts.googleapis.com/css2?family=${FONTS[k]}&display=swap`; document.head.appendChild(l);
+}
+let skin = "swiss"; try { skin = localStorage.getItem("fs3_skin") || skin; } catch (e) { /* gesperrt */ }
+applySkin(skin);
+</script>
 <style>
-  :root {
-    --green-dark: #1B5E20; --green: #2E7D32; --green-light: #66BB6A;
-    --bg: #F4F8F2; --text: #1A1C19; --muted: #5b6358;
-    --red: #C62828; --orange: #EF6C00; --yellow: #F9A825; --grey: #616161;
-  }
-  * { box-sizing: border-box; }
-  body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); }
-  header {
-    background: linear-gradient(90deg, var(--green-dark), var(--green), var(--green-light));
-    color: #fff; padding: calc(16px + env(safe-area-inset-top)) 20px 16px;
-    border-radius: 0 0 22px 22px; display: flex; justify-content: space-between; align-items: center;
-  }
-  header h1 { margin: 0; font-size: 1.35rem; }
-  header p { margin: 2px 0 0; font-size: .8rem; opacity: .85; }
-  header button { background: rgba(255,255,255,.18); border: none; color: #fff; font-size: 1.3rem; border-radius: 50%; width: 42px; height: 42px; cursor: pointer; }
-  main { padding: 16px 18px 40px; max-width: 560px; margin: 0 auto; }
-  .btn { display: block; width: 100%; padding: 14px; font-size: 1.05rem; border-radius: 14px; border: none; cursor: pointer; margin-bottom: 12px; font-weight: 600; }
-  .btn-primary { background: var(--green); color: #fff; }
-  .btn-outline { background: #fff; color: var(--green); border: 2px solid var(--green); }
-  .btn:disabled { opacity: .5; }
-  .row { display: flex; gap: 8px; margin-bottom: 12px; }
-  input[type=text], input[type=tel], textarea {
-    flex: 1; padding: 13px; font-size: 1rem; border-radius: 14px; border: 1.5px solid #b9c4b4; background: #fff; width: 100%;
-  }
-  textarea { min-height: 150px; font-family: inherit; resize: vertical; }
-  label.fld { display: block; font-size: .85rem; font-weight: 600; margin: 10px 0 4px; }
-  .card { background: #fff; border-radius: 14px; padding: 14px; margin-bottom: 12px; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
-  .result { color: #fff; border-radius: 14px; padding: 14px; margin-bottom: 12px; }
-  .result h3 { margin: 0 0 6px; font-size: 1.05rem; }
-  .result p, .result li { margin: 4px 0; font-size: .95rem; }
-  .muted { color: var(--muted); font-size: .82rem; }
-  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-  .chip { padding: 6px 12px; border-radius: 16px; border: 1.5px solid #b9c4b4; background: #fff; font-size: .82rem; cursor: pointer; }
-  .chip.active { background: var(--green); color: #fff; border-color: var(--green); }
-  .section-title { font-size: 1.05rem; font-weight: 700; margin: 18px 0 8px; }
-  #scannerOverlay { position: fixed; inset: 0; background: #000; z-index: 50; display: flex; flex-direction: column; }
-  #scannerOverlay video { flex: 1; object-fit: cover; width: 100%; }
-  #scannerOverlay .hint { color: #fff; text-align: center; padding: 10px; font-size: .9rem; }
-  #scannerOverlay button { margin: 0 18px calc(18px + env(safe-area-inset-bottom)); }
-  .spinner { border: 3px solid #dce5d9; border-top-color: var(--green); border-radius: 50%; width: 28px; height: 28px; animation: spin .8s linear infinite; margin: 10px auto; }
-  @keyframes spin { to { transform: rotate(360deg); } }
-  .del { background: none; border: none; font-size: 1.1rem; cursor: pointer; float: right; }
-  [hidden] { display: none !important; }
-  pre { white-space: pre-wrap; font-family: inherit; font-size: .82rem; margin: 6px 0 0; }
-  #disclaimerOverlay { position: fixed; inset: 0; background: rgba(0,0,0,.55); z-index: 100; display: flex; align-items: center; justify-content: center; padding: 20px; }
-  .disclaimer-box { background: #fff; border-radius: 18px; padding: 22px; max-width: 460px; border-top: 8px solid var(--red); max-height: 90vh; overflow-y: auto; }
-  .disclaimer-box h2 { margin: 0 0 12px; color: var(--red); }
-  .disclaimer-box ul { padding-left: 20px; margin: 10px 0; }
-  .disclaimer-box li { margin: 7px 0; }
-  .hist-item { display: flex; align-items: center; gap: 10px; background: #fff; border-radius: 12px; padding: 12px; margin-bottom: 8px; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
-  .hist-dot { width: 14px; height: 14px; border-radius: 50%; flex-shrink: 0; }
-  .hist-main { flex: 1; min-width: 0; cursor: pointer; }
-  .hist-main strong { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .hist-star { background: none; border: none; font-size: 1.3rem; cursor: pointer; padding: 4px; }
-  .empty { color: var(--muted); font-size: .9rem; padding: 8px 2px; }
-  .notes { margin: 0; padding-left: 18px; font-size: .88rem; } .notes li { margin: 5px 0; }
-  mark { background: #FFD54F; color: #000; padding: 0 2px; border-radius: 3px; }
-  .diff { border: 2px solid var(--orange); }
-  input[type=email], input[type=password] { padding: 13px; font-size: 1rem; border-radius: 14px; border: 1.5px solid #b9c4b4; background: #fff; width: 100%; }
-  #offlineBar { background: #FFF3CD; color: #5f4700; padding: 10px 18px; font-size: .88rem; text-align: center; }
-  .hist-star { min-width: 44px; min-height: 44px; }
+/* ---------- Grundlage: Swiss Style, wie MaxOS ---------- */
+:root{color-scheme:light dark;
+  --bg:light-dark(#fff,#111);--ink:light-dark(#111,#f2f2f2);--mute:light-dark(#666,#a3a3a3);--line:light-dark(#d9d9d9,#3a3a3a);--rule:var(--ink);
+  --soft:light-dark(#f3f3f3,#1d1d1d);--field:transparent;--btn:var(--ink);--btnink:var(--bg);--finder:var(--ink);--finderink:var(--bg);
+  --font:"Inter","Helvetica Neue",Helvetica,Arial,sans-serif;--head:var(--font);--hw:700;--ls:-.03em;--r:0px}
+/* Ergebnisfarben gelten in jedem Stil gleich, damit Rot immer dasselbe heißt. */
+.result{--c:light-dark(#e6e6e6,#333);--ci:light-dark(#111,#f2f2f2)}
+.result[data-status=danger]{--c:#c8001a;--ci:#fff}
+.result[data-status=maycontain]{--c:#ffb700;--ci:#111}
+.result[data-status=trace]{--c:#ffe28a;--ci:#111}
+.result[data-status=ok]{--c:#00693a;--ci:#fff}
+
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html{scroll-padding:80px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 var(--font);overflow-x:clip;padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+h1,h2,h3,p{margin:0}
+h1,h2,h3,.section-title{font-family:var(--head);font-weight:var(--hw);letter-spacing:var(--ls);line-height:1.08}
+button,input,select,textarea{font:inherit;color:inherit}
+a{color:inherit}
+:focus-visible{outline:3px solid #2f6fed;outline-offset:2px}
+header,main{max-width:600px;margin:0 auto;padding-inline:20px}
+header{padding-top:calc(18px + env(safe-area-inset-top));padding-bottom:16px;display:flex;justify-content:space-between;align-items:baseline;gap:16px}
+header h1{font-size:28px}
+#who{color:var(--mute);font-size:15px}
+#offlineBar{max-width:600px;margin:0 auto 14px;padding:10px 20px;background:#ffe28a;color:#111;font-size:15px}
+.section-title{font-size:32px;margin:6px 0 14px}
+.sub{font-size:19px;margin:36px 0 0;padding:12px 0 10px;border-top:2px solid var(--rule)}
+.muted{color:var(--mute);font-size:15px}
+.lead{color:var(--mute);margin-bottom:18px}
+
+.btn{display:block;width:100%;min-height:52px;padding:12px 18px;font-weight:600;text-align:center;border-radius:var(--r);border:1.5px solid var(--btn);cursor:pointer;margin:0 0 10px;text-decoration:none}
+.btn-primary{background:var(--btn);color:var(--btnink)}
+.btn-outline{background:transparent;color:var(--ink);border-color:var(--ink)}
+.btn:disabled,.finder:disabled{opacity:.45}
+.link{background:none;border:0;padding:10px 0;min-height:44px;text-decoration:underline;text-underline-offset:4px;cursor:pointer;font-weight:500}
+input[type=text],input[type=tel],select,textarea{width:100%;min-height:50px;padding:10px 0;font-size:17px;background:var(--field);border:0;border-bottom:1.5px solid var(--ink);border-radius:0}
+select{appearance:none;-webkit-appearance:none;cursor:pointer}
+select option{background:light-dark(#fff,#222);color:light-dark(#111,#eee)}
+textarea{min-height:170px;resize:vertical;line-height:1.5}
+input::placeholder{color:var(--mute);opacity:1}
+label.fld{display:block;font-size:14px;color:var(--mute);margin-top:18px}
+.row{display:flex;gap:12px;align-items:end}
+.row .btn{width:auto;flex:none;margin:0}
+.card{padding:14px 0;border-top:1px solid var(--line);margin:0}
+#status:not([hidden]),[role=status].card:not([hidden]){background:var(--soft);border:0;padding:14px 16px;margin:14px 0;border-radius:var(--r)}
+.del{float:right}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;margin:8px 0 0}
+.empty{color:var(--mute);padding:14px 0}
+
+/* Scannen */
+.finder{position:relative;display:grid;place-content:center;justify-items:center;gap:22px;width:100%;height:min(48vh,380px);background:var(--finder);color:var(--finderink);border:0;border-radius:var(--r);cursor:pointer;font-family:var(--head);font-size:26px;font-weight:var(--hw);letter-spacing:var(--ls)}
+.finder i{position:absolute;width:34px;height:34px;border:3px solid currentColor}
+.finder i:nth-of-type(1){left:22px;top:22px;border-right:0;border-bottom:0}.finder i:nth-of-type(2){right:22px;top:22px;border-left:0;border-bottom:0}
+.finder i:nth-of-type(3){left:22px;bottom:22px;border-right:0;border-top:0}.finder i:nth-of-type(4){right:22px;bottom:22px;border-left:0;border-top:0}
+.finder svg{width:150px;height:74px}
+.done .finder{height:60px;font-size:18px}.done .finder i,.done .finder svg{display:none}
+.done #photoBtn{display:none}
+#scanView .row{margin-top:18px}
+.spinner{width:30px;height:30px;margin:22px auto;border:3px solid var(--line);border-top-color:var(--ink);border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(1turn)}}
+
+/* Ergebnis */
+.product{padding:28px 0 16px}
+.product h2{font-size:26px;overflow-wrap:anywhere}
+.result{background:var(--c);color:var(--ci);margin-inline:-20px;padding:18px 20px 20px;border-top:1px solid rgb(0 0 0/.18);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 16px}
+.result .p{font-size:15px;font-weight:600}
+.result h3{font-size:33px;grid-column:1/-1;overflow-wrap:anywhere;hyphens:auto}
+.result ul{grid-column:1/-1;list-style:none;margin:4px 0 0;padding:0;font-size:16px}
+.result .s{grid-column:1/-1}
+.result svg{width:28px;height:28px;grid-row:1;grid-column:2}
+.notes{margin:0;padding:18px 0 18px 18px;font-size:15px}.notes li{margin:5px 0}
+#resultArea .btn{margin-top:14px}
+
+/* Listen */
+.hist-item{display:flex;align-items:center;gap:14px;border-top:1px solid var(--line);padding:8px 0}
+.hist-main{flex:1;cursor:pointer;padding:6px 0;background:none;border:0;text-align:left;display:grid;gap:1px}
+.hist-main strong{font-weight:600;overflow-wrap:anywhere}
+.hist-item .link{flex:none;font-size:15px}
+.due{font-weight:600}
+
+/* Profil */
+#avoid{font-family:var(--head);font-weight:var(--hw);letter-spacing:var(--ls);font-size:26px;line-height:1.2;margin-bottom:8px}
+.allergen{display:grid;grid-template-columns:minmax(0,1fr) 150px;align-items:center;gap:12px;border-top:1px solid var(--line);min-height:54px}
+.allergen select{border:0;text-align:right;text-align-last:right;color:var(--mute);min-height:52px}
+.allergen.on{font-weight:700}.allergen.on select{color:var(--ink);font-weight:700}
+
+/* Erfassen */
+mark{background:#ffb700;color:#111;padding:0 3px}
+.diff{border:0;border-left:4px solid #ffb700;padding:2px 0 2px 16px}
+.tick{display:flex;gap:14px;margin:22px 0;align-items:start}
+.tick input{width:26px;height:26px;flex:none;accent-color:var(--ink)}
+#edPreview img,#photoBox img{border-radius:var(--r)!important}
+
+/* Navigation unten */
+#nav{position:fixed;inset:auto 0 0;background:var(--bg);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:10}
+#nav div{max-width:600px;margin:0 auto;display:grid;grid-template-columns:repeat(4,1fr)}
+#nav button{background:none;border:0;min-height:64px;padding:8px 2px;cursor:pointer;display:grid;justify-items:center;align-content:center;gap:4px;font-size:13px;color:var(--mute);border-top:3px solid transparent;margin-top:-1px}
+#nav button[aria-current=page]{color:var(--ink);font-weight:700;border-top-color:var(--ink)}
+#nav svg{width:23px;height:23px}
+
+/* Kamera und Hinweis */
+#scannerOverlay{position:fixed;inset:0;background:#000;color:#fff;z-index:50;display:flex;flex-direction:column}
+#scannerOverlay video{flex:1;min-height:0;object-fit:cover;width:100%}
+#scannerOverlay .hint{text-align:center;padding:calc(16px + env(safe-area-inset-top)) 20px 14px}
+#scannerOverlay .btn{width:auto;margin:14px 20px;background:#fff;color:#111;border-color:#fff}
+#scannerOverlay #cancelScanBtn{margin-bottom:calc(18px + env(safe-area-inset-bottom))}
+#disclaimerOverlay{position:fixed;inset:0;background:rgb(0 0 0/.6);z-index:100;display:grid;place-items:end center}
+.disclaimer-box{background:var(--bg);width:100%;max-width:600px;max-height:92vh;overflow:auto;padding:28px 20px calc(20px + env(safe-area-inset-bottom))}
+.disclaimer-box h2{font-size:30px;margin-bottom:14px}
+.disclaimer-box ul{padding-left:18px}.disclaimer-box li{margin:8px 0}
+.disclaimer-box .btn{margin-top:20px}
+@media(prefers-reduced-motion:reduce){*{animation-duration:2s!important;transition:none!important}}
+
+/* ---------- Zinnoberpinsel ---------- */
+:root[data-skin=zinnober]{color-scheme:light;--bg:#f3e9d2;--ink:#231a14;--mute:#6f5d49;--line:#d3c19c;--rule:#a8231c;--soft:#e9dbba;--btn:#231a14;--btnink:#f3e9d2;--finder:#a8231c;--finderink:#f9efd9;--font:"EB Garamond","Noto Serif",Georgia,serif;--head:var(--font);--hw:500;--ls:-.01em}
+[data-skin=zinnober] body{font-size:18px;background-image:repeating-linear-gradient(90deg,transparent 0 39px,rgb(168 35 28/.07) 39px 40px)}
+[data-skin=zinnober] header h1{font-size:32px}
+[data-skin=zinnober] header h1::after{content:"食";font-family:"Noto Serif SC",serif;font-size:17px;font-weight:600;line-height:1;background:#a8231c;color:#f9efd9;padding:5px;margin-left:10px;border-radius:3px;display:inline-block;vertical-align:5px;letter-spacing:0}
+[data-skin=zinnober] .finder{box-shadow:inset 0 0 0 7px #a8231c,inset 0 0 0 8px #e2b663;font-size:30px}
+[data-skin=zinnober] .finder i{border-color:#e2b663;border-width:2px}
+[data-skin=zinnober] #nav button[aria-current=page]{border-top-color:#a8231c}
+[data-skin=zinnober] .result h3{font-size:37px}
+
+/* ---------- Android-Archiv ---------- */
+:root[data-skin=archiv]{color-scheme:light;--bg:#d1cdb7;--ink:#454138;--mute:#69644f;--line:#b0ab91;--soft:#c3bea4;--btn:#454138;--btnink:#d1cdb7;--finder:#454138;--finderink:#d1cdb7;--font:"Noto Serif",Georgia,serif;--head:var(--font);--hw:400;--ls:.01em}
+[data-skin=archiv] body{background-image:linear-gradient(rgb(69 65 56/.055) 1px,transparent 1px),linear-gradient(90deg,rgb(69 65 56/.055) 1px,transparent 1px);background-size:5px 5px}
+[data-skin=archiv] header h1{font-size:25px;text-shadow:3px 3px 0 rgb(69 65 56/.18)}
+[data-skin=archiv] .section-title{font-size:27px;text-shadow:3px 3px 0 rgb(69 65 56/.18)}
+[data-skin=archiv] .sub{background:var(--ink);color:var(--bg);border:0;padding:9px 12px;font-size:17px;text-shadow:none}
+[data-skin=archiv] .btn{text-align:left;display:flex;align-items:center;gap:12px;font-weight:400;border-width:1px}
+[data-skin=archiv] .btn::before{content:"";width:13px;height:13px;background:currentColor;flex:none}
+[data-skin=archiv] .finder{font-size:23px}
+[data-skin=archiv] .finder i{border-width:1px}
+[data-skin=archiv] #nav button[aria-current=page]{background:var(--ink);color:var(--bg)}
+[data-skin=archiv] .result h3{font-size:29px}
+[data-skin=archiv] #avoid{font-size:22px}
+
+/* ---------- Cyberpunk ---------- */
+:root[data-skin=cyber]{color-scheme:dark;--bg:#08080c;--ink:#e9f7f8;--mute:#8fa9ad;--line:#1f3b41;--rule:#00d9e8;--soft:#101820;--btn:#fcee0a;--btnink:#08080c;--finder:#fcee0a;--finderink:#08080c;--font:"Rajdhani","Arial Narrow",Arial,sans-serif;--head:var(--font);--hw:700;--ls:0}
+[data-skin=cyber] body{font-size:18px;font-weight:500;background-image:repeating-linear-gradient(0deg,rgb(0 217 232/.035) 0 1px,transparent 1px 4px)}
+[data-skin=cyber] header h1{font-size:32px;color:#fcee0a;text-shadow:2px 0 0 rgb(255 0 60/.75),-2px 0 0 rgb(0 217 232/.75)}
+[data-skin=cyber] .finder,[data-skin=cyber] .btn-primary{clip-path:polygon(0 0,100% 0,100% calc(100% - 18px),calc(100% - 18px) 100%,0 100%)}
+[data-skin=cyber] .finder{font-size:32px}
+[data-skin=cyber] .btn{font-weight:700}
+[data-skin=cyber] .btn-outline{color:#00d9e8;border-color:#00d9e8}
+[data-skin=cyber] input,[data-skin=cyber] textarea,[data-skin=cyber] select{border-color:#00d9e8}
+[data-skin=cyber] #nav button{font-size:15px}
+[data-skin=cyber] #nav button[aria-current=page]{color:#fcee0a;border-top-color:#fcee0a}
+[data-skin=cyber] .result h3{font-size:38px;line-height:1}
+[data-skin=cyber] .tick input{accent-color:#fcee0a}
 </style>
 </head>
 <body>
-
-<header>
-  <div><h1>🥗 FoodScanner</h1><p>Scannen. Prüfen. Packung lesen.</p></div>
-  <div id="nav" style="display:flex;gap:8px" hidden>
-    <button id="listBtn" title="Unsere Produkte">📦</button>
-    <button id="historyBtn" title="Verlauf & Favoriten">🕒</button>
-    <button id="navBtn" title="Profil">👤</button>
-  </div>
-</header>
+<header><h1>FoodScanner</h1><span id="who"></span></header>
 <div id="offlineBar" hidden>Datenbank nicht erreichbar. Du siehst den zuletzt geladenen Stand.</div>
 
 <main id="loginView" hidden>
-  <div class="section-title">Anmelden</div>
-  <p class="muted">Private App. Öffne deinen Zugangslink oder gib den Code ein. Das ist pro Gerät nur einmal nötig.</p>
+  <h2 class="section-title">Zugang öffnen</h2>
+  <p class="lead">Private App. Öffne deinen Zugangslink oder gib den Code ein, pro Gerät nur einmal.</p>
   <div id="loginStatus" class="card" role="status" hidden></div>
   <form id="loginForm">
     <label class="fld" for="loginCode">Zugangscode</label><input type="text" id="loginCode" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXXX-XXXXX-XXXXX-XXXXX" required>
-    <button class="btn btn-primary" id="loginBtn" style="margin-top:16px">Öffnen</button>
+    <button class="btn btn-primary" id="loginBtn" style="margin-top:24px">Öffnen</button>
   </form>
 </main>
 
 <main id="scanView" hidden>
-  <button class="btn btn-primary" id="scanBtn">📷&nbsp; Barcode scannen</button>
-  <button class="btn btn-outline" id="photoBtn">📝&nbsp; Neues Produkt per Foto</button>
+  <button class="finder" id="scanBtn"><i></i><i></i><i></i><i></i>
+    <svg viewBox="0 0 150 74" fill="currentColor" aria-hidden="true"><path d="M0 0h6v74H0zM12 0h3v74h-3zM20 0h9v74h-9zM35 0h3v74h-3zM43 0h6v74h-6zM56 0h3v74h-3zM63 0h12v74H63zM81 0h3v74h-3zM89 0h6v74h-6zM101 0h3v74h-3zM109 0h9v74h-9zM124 0h3v74h-3zM132 0h6v74h-6zM144 0h6v74h-6z"/></svg><span>Barcode scannen</span></button>
   <input type="file" id="photoInput" accept="image/*" capture="environment" hidden>
   <input type="file" id="barcodePhotoInput" accept="image/*" capture="environment" hidden>
-  <div class="row">
-    <input type="tel" id="barcodeInput" aria-label="Barcode" placeholder="Barcode eintippen">
-    <button class="btn btn-outline" style="width:auto;margin:0" id="lookupBtn" title="Suchen">🔍</button>
-  </div>
+  <div class="row"><input type="tel" id="barcodeInput" aria-label="Barcode" placeholder="oder Nummer eintippen"><button class="btn btn-outline" id="lookupBtn">Prüfen</button></div>
+  <button class="link" id="photoBtn">Neues Produkt per Foto erfassen</button>
   <div id="spinner" class="spinner" hidden></div>
   <div id="status" class="card" role="status" hidden></div>
   <div id="resultArea"></div>
-  <p class="muted" style="text-align:center;margin-top:28px">FoodScanner v3.1 · 25.12.2026</p>
 </main>
 
 <main id="historyView" hidden>
-  <button class="btn btn-outline toScan">← Zurück zum Scanner</button>
-  <div id="favSection"></div><div class="section-title">🕒 Zuletzt gescannt</div><div id="historyList"></div>
+  <h2 class="section-title">Verlauf</h2>
+  <div id="favSection"></div><div id="historyList"></div>
 </main>
 
 <main id="listView" hidden>
-  <button class="btn btn-outline toScan">← Zurück zum Scanner</button>
-  <div class="section-title">📦 Unsere geprüften Produkte</div>
-  <p class="muted" id="listCount"></p>
-  <button class="btn btn-primary" id="addBtn">＋ Produkt erfassen</button>
-  <input type="text" id="listSearch" aria-label="Suchen" placeholder="Suchen (Name, Laden, Barcode)" style="margin-bottom:12px">
+  <h2 class="section-title">Unsere Produkte</h2>
+  <p class="lead" id="listCount"></p>
+  <button class="btn btn-primary" id="addBtn">Produkt erfassen</button>
+  <input type="text" id="listSearch" aria-label="Suchen" placeholder="Name, Laden oder Barcode suchen" style="margin:8px 0 18px">
   <div id="listItems"></div>
-  <button class="btn btn-outline" id="exportBtn" style="margin-top:14px">Sicherung herunterladen (ohne Fotos)</button>
+  <button class="link" id="exportBtn">Sicherung herunterladen (ohne Fotos)</button>
 </main>
 
 <main id="editView" hidden>
-  <button class="btn btn-outline" id="editBackBtn">← Abbrechen</button>
-  <div class="section-title">Produkt prüfen</div>
-  <button class="btn btn-primary" id="edPhotoBtn">📷&nbsp; Zutatenliste fotografieren</button>
+  <button class="link" id="editBackBtn">Abbrechen</button>
+  <h2 class="section-title">Packung prüfen</h2>
+  <button class="btn btn-primary" id="edPhotoBtn">Zutatenliste fotografieren</button>
   <input type="file" id="edPhotoInput" accept="image/*" capture="environment" hidden>
   <div id="editStatus" class="card" role="status" hidden></div>
   <div id="edPreview"></div>
   <label class="fld" for="edCode">Barcode</label><input type="tel" id="edCode" placeholder="8 bis 14 Ziffern">
   <label class="fld" for="edName">Produktname</label><input type="text" id="edName" maxlength="120">
-  <label class="fld" for="edShop">Laden / Marke</label><input type="text" id="edShop" maxlength="60" list="shops">
+  <label class="fld" for="edShop">Laden oder Marke</label><input type="text" id="edShop" maxlength="60" list="shops">
   <datalist id="shops"><option>Hofer</option><option>Billa</option><option>Spar</option><option>Lidl</option><option>Penny</option><option>dm</option><option>Aldi Süd</option><option>Rewe</option><option>Migros</option></datalist>
-  <label class="fld" for="edText">Zutatenliste inkl. „Kann … enthalten“</label><textarea id="edText" maxlength="8000"></textarea>
+  <label class="fld" for="edText">Zutatenliste mit allen Hinweisen „Kann … enthalten“</label><textarea id="edText" maxlength="8000"></textarea>
   <div id="germanBox" hidden><label class="fld" for="edGerman">Deutsche Übersetzung</label><textarea id="edGerman" maxlength="8000"></textarea>
     <p class="muted">Ohne Übersetzung wird ein fremdsprachiges Produkt nie grün.</p></div>
-  <div id="edDiff" style="margin-top:12px"></div>
-  <label style="display:flex;gap:10px;margin:14px 0;font-size:.95rem"><input type="checkbox" id="edOk" style="width:24px;height:24px;flex-shrink:0"> <span>Ich habe den Text Wort für Wort mit der Packung verglichen, auch die Spurenhinweise.</span></label>
+  <div id="edDiff" style="margin-top:18px"></div>
+  <label class="tick"><input type="checkbox" id="edOk"> <span>Ich habe den Text Wort für Wort mit der Packung verglichen, auch die Spurenhinweise.</span></label>
   <button class="btn btn-primary" id="edSaveBtn">Speichern</button>
 </main>
 
 <main id="profileView" hidden>
-  <button class="btn btn-outline toScan">← Zurück zum Scanner</button>
-  <div class="section-title" id="whoami"></div>
+  <h2 class="section-title" id="whoami"></h2>
   <div id="profileStatus" class="card" role="status" hidden></div>
-  <div id="sharedProfiles" hidden><p class="muted">Du siehst bei jedem Scan das Ergebnis für alle. Ändern kann jede Person nur ihr eigenes Profil.</p><div id="sharedList"></div></div>
+  <div id="sharedProfiles" hidden><p class="lead">Du siehst bei jedem Scan das Ergebnis für alle. Ändern kann jede Person nur ihr eigenes Profil.</p><div id="sharedList"></div></div>
   <div id="ownProfile">
-  <div id="importOld" class="card" hidden>Auf diesem Gerät liegt noch dein Profil aus der alten Version.<button class="btn btn-primary" id="importOldBtn" style="margin:10px 0 0">Übernehmen</button></div>
-  <div class="section-title">Die 14 EU-Hauptallergene</div><div id="catalogList"></div>
-  <div class="section-title">Weitere Allergene</div>
-  <p class="muted">Müssen in der EU nicht hervorgehoben werden und können sich hinter „Gewürze“ oder „Aroma“ verbergen.</p><div id="extraList"></div>
-  <div class="section-title">Eigene Allergene</div><div id="customList"></div>
-  <div class="card"><strong>Neues Allergen hinzufügen</strong>
-    <div class="row" style="margin-top:8px"><input type="text" id="newName" maxlength="60" placeholder="Name (z. B. Kiwi)"></div>
-    <div class="row"><input type="text" id="newKeywords" maxlength="400" placeholder="Weitere Schreibweisen, mit Komma"></div>
-    <div class="chips" id="newSeverityChips"></div>
-    <button class="btn btn-primary" id="addCustomBtn" style="margin-top:10px">Hinzufügen</button></div>
+  <p id="avoid"></p>
+  <div id="importOld" class="card" hidden>Auf diesem Gerät liegt noch dein Profil aus der alten Version.<button class="btn btn-primary" id="importOldBtn" style="margin:12px 0 0">Übernehmen</button></div>
+  <h3 class="sub">Die 14 EU-Allergene</h3><div id="catalogList"></div>
+  <h3 class="sub">Nicht kennzeichnungspflichtig</h3>
+  <p class="muted" style="padding:8px 0 12px">Können sich hinter „Gewürze“ oder „Aroma“ verbergen.</p><div id="extraList"></div>
+  <h3 class="sub">Eigene Allergene</h3><div id="customList"></div>
+  <label class="fld" for="newName">Name</label><input type="text" id="newName" maxlength="60" placeholder="z. B. Kiwi">
+  <label class="fld" for="newKeywords">Weitere Schreibweisen, mit Komma</label><input type="text" id="newKeywords" maxlength="400">
+  <label class="fld" for="newSeverity">Schwere</label><select id="newSeverity"></select>
+  <button class="btn btn-outline" id="addCustomBtn" style="margin-top:18px">Hinzufügen</button>
   </div>
-  <div class="section-title">Foto-Lesefunktion</div><div class="card" id="readerStatus">Prüfe ...</div>
-  <div id="adminBox" hidden><div class="section-title">Zugänge verwalten</div><div id="peopleList">Lade ...</div></div>
-  <div class="section-title">Dieses Gerät</div>
-  <button class="btn btn-outline" id="logoutBtn">Abmelden</button>
+  <div id="adminBox" hidden><h3 class="sub">Zugänge</h3><div id="peopleList">Lade ...</div></div>
+  <h3 class="sub">App</h3>
+  <label class="fld" for="skin">Stil</label><select id="skin"><option value="swiss">Swiss Style</option><option value="zinnober">Zinnoberpinsel</option><option value="archiv">Android-Archiv</option><option value="cyber">Cyberpunk</option></select>
+  <p class="muted" style="padding-top:18px">Foto-Lesefunktion</p><p id="readerStatus">Prüfe ...</p>
+  <button class="link" id="logoutBtn">Von diesem Gerät abmelden</button>
+  <p class="muted">FoodScanner 3.2</p>
 </main>
 
-<div id="disclaimerOverlay" hidden>
-  <div class="disclaimer-box">
-    <h2>⚠️ Bitte zuerst lesen</h2>
-    <p><strong>FoodScanner ist eine Hilfe — kein Ersatz fürs Etikett.</strong></p>
-    <ul>
-      <li>Die Produktdaten stammen aus einer offenen Datenbank und können <strong>unvollständig oder falsch</strong> sein.</li>
-      <li>Auch die Foto- und KI-Erkennung kann Fehler machen.</li>
-      <li>Bei einer Allergie kann ein einziger Fehler <strong>gefährlich</strong> sein.</li>
-    </ul>
-    <p><strong>Verlasse dich niemals allein auf diese App. Prüfe immer zusätzlich die Verpackung — besonders bei schweren Allergien.</strong></p>
-    <button class="btn btn-primary" id="acceptDisclaimerBtn">Verstanden — ich prüfe immer selbst</button>
-  </div>
-</div>
+<nav id="nav" aria-label="Bereiche" hidden><div>
+  <button id="navScan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 8V4h4M17 4h4v4M21 16v4h-4M7 20H3v-4M8 8v8M12 8v8M16 8v8"/></svg>Scannen</button>
+  <button id="listBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Produkte</button>
+  <button id="historyBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/></svg>Verlauf</button>
+  <button id="navBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c.8-4.4 4-6.5 8-6.5s7.200 2.100 8 6.500"/></svg>Profil</button>
+</div></nav>
 
+<div id="disclaimerOverlay" hidden><div class="disclaimer-box">
+  <h2>Eine Hilfe, kein Ersatz fürs Etikett</h2>
+  <ul><li>Produktdaten können unvollständig, falsch oder veraltet sein.</li><li>Auch die KI kann sich beim Lesen irren.</li><li>Bei einer Allergie kann ein einziger Fehler gefährlich sein.</li></ul>
+  <p><strong>Lies vor dem Essen immer die Packung, auch bei Grün.</strong></p>
+  <button class="btn btn-primary" id="acceptDisclaimerBtn">Verstanden</button>
+</div></div>
 <div id="scannerOverlay" hidden>
   <p class="hint">Barcode in die Bildmitte halten</p>
   <video id="video" playsinline muted autoplay></video>
-  <button class="btn btn-outline" id="torchBtn" hidden style="margin:8px 18px 0">🔦 Licht an/aus</button>
-  <button class="btn btn-primary" id="cancelScanBtn">Abbrechen</button>
+  <button class="btn" id="torchBtn" hidden>Licht an oder aus</button>
+  <button class="btn" id="cancelScanBtn">Abbrechen</button>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV" crossorigin="anonymous"></script>
@@ -276,7 +364,7 @@ function runCheck(text, allergenTags, tracesTags, person) {
   for (const c of person.customs) {
     const kws = [c.name, ...(c.keywords || [])].map(k => k.trim().replace(/^=+/, "")).filter(Boolean);
     const lvl = level(kws);
-    if (lvl !== null) matches.push({ label: c.name, emoji: "❗", severity: c.severity, lvl });
+    if (lvl !== null) matches.push({ label: c.name, emoji: "", severity: c.severity, lvl });
   }
   return sortMatches(matches);
 }
@@ -403,8 +491,8 @@ function showScanFallback(err) {
   } else {
     reason = "Der Live-Scanner ist auf diesem Gerät nicht verfügbar (z. B. bei Home-Bildschirm-Apps auf dem iPhone).";
   }
-  setStatus(`⚠️ ${reason}<br><br>Du kannst den Barcode stattdessen einfach abfotografieren:
-    <button class="btn btn-primary" style="margin:12px 0 0" onclick="document.getElementById('barcodePhotoInput').click()">📷 Barcode abfotografieren</button>
+  setStatus(`${reason}<br><br>Du kannst den Barcode stattdessen einfach abfotografieren:
+    <button class="btn btn-primary" style="margin:12px 0 0" onclick="document.getElementById('barcodePhotoInput').click()">Barcode abfotografieren</button>
     <span class="muted">Oder den Barcode unten manuell eintippen.</span>`);
 }
 
@@ -419,7 +507,7 @@ async function decodeBarcodeFromFile(file) {
     img = await fileToImage(file);
   } catch (e) {
     setLoading(false);
-    setStatus("⚠️ Das Foto konnte nicht geladen werden. Bitte den Barcode manuell eintippen.");
+    setStatus("Das Foto konnte nicht geladen werden. Bitte den Barcode manuell eintippen.");
     return;
   }
 
@@ -451,7 +539,7 @@ async function decodeBarcodeFromFile(file) {
 
   URL.revokeObjectURL(img.src);
   setLoading(false);
-  setStatus("⚠️ Auf dem Foto war kein Barcode erkennbar. Bitte den Strichcode formatfüllend, scharf und gut beleuchtet fotografieren — oder die Nummer unter dem Strichcode manuell eintippen.");
+  setStatus("Auf dem Foto war kein Barcode erkennbar. Bitte den Strichcode formatfüllend, scharf und gut beleuchtet fotografieren — oder die Nummer unter dem Strichcode manuell eintippen.");
 }
 
 function foundBarcode(img, value) {
@@ -568,7 +656,7 @@ async function enter(user) {
   }
   S.me.role === "person" && !hasAllergens(S.me) && !S.offline ? showProfile() : showScanner();
 }
-function showLogin(text) { hideAllViews(); $("nav").hidden = true; $("loginView").hidden = false; msg("loginStatus", text); }
+function showLogin(text) { hideAllViews(); $("nav").hidden = true; $("loginView").hidden = false; setTab("loginView"); msg("loginStatus", text); }
 async function access(body) {
   const { data, error } = await withTimeout(sb.functions.invoke("access", { body }), 25000);
   if (error) {
@@ -610,25 +698,32 @@ function assess(info, profile) {
   if (info.source !== "own") return { status: "unconfirmed", matches };
   return { status: daysOld(info.checkedAt) <= RECHECK_DAYS ? "ok" : "recheck", matches };
 }
-const RESULT = {
-  danger:      { color: "#C62828", title: "Enthält Allergene" },
-  maycontain:  { color: "#BF4A00", title: "Kann Allergene enthalten" },
-  trace:       { color: "#8A5A00", title: "Kann Spuren enthalten" },
-  ok:          { color: "#2E7D32", title: "Nichts gefunden, selbst geprüft" },
-  recheck:     { color: "#5B6770", title: "Prüfung abgelaufen, Packung neu vergleichen" },
-  unconfirmed: { color: "#5B6770", title: "Nichts gefunden, aber unbestätigt" },
-  unclear:     { color: "#5B6770", title: "Nicht prüfbar, keine Entwarnung" },
-  noprofile:   { color: "#5B6770", title: "Keine Allergien eingetragen" },
+const names = (list, lvl) => list.filter(m => m.lvl === lvl).map(m => m.label).join(", ");
+const VERDICT = {
+  danger: m => "Enthält " + names(m, 2),
+  maycontain: m => "Kann enthalten: " + names(m, 1),
+  trace: m => "Spuren möglich: " + names(m, 0),
+  ok: () => "Nichts gefunden", recheck: () => "Neu prüfen", unconfirmed: () => "Unbestätigt", unclear: () => "Nicht prüfbar", noprofile: () => "Kein Profil",
 };
-const ICON = { danger: "⛔", maycontain: "⚠️", trace: "⚠️", ok: "✅", recheck: "🔄", unconfirmed: "❔", unclear: "❔", noprofile: "👤" };
-const LEVEL = { 2: "enthalten", 1: "kann enthalten sein", 0: "Spuren möglich" };
+const EXPLAIN = {
+  ok: i => `Mit der Packung verglichen am ${dateDe(i.checkedAt)}.`,
+  recheck: i => `Die letzte Prüfung vom ${dateDe(i.checkedAt)} ist abgelaufen. Die Rezeptur kann sich geändert haben.`,
+  unconfirmed: () => "Nichts gefunden, aber niemand von euch hat die Packung verglichen.",
+  unclear: () => "Zutaten fehlen oder sind nicht verständlich. Das ist keine Entwarnung.",
+  noprofile: () => "Es sind noch keine Allergien eingetragen.",
+};
+// Eigene Form je Ergebnis, damit es auch ohne Farbe erkennbar ist.
+const SHAPE = { danger: "M6 6l16 16M22 6L6 22", maycontain: "M14 4v13M14 21v3", trace: "M14 4v13M14 21v3", ok: "M5 15l6 6L23 7", other: "M9 10a5 5 0 1 1 7 4.500c-1.500.8-2 1.700-2 3.500M14 22v2" };
 function resultCards(info) {
   return S.profiles.map(p => {
-    const r = assess(info, p), v = RESULT[r.status];
-    return `<div class="result" data-status="${r.status}" style="background:${v.color}"><h3>${ICON[r.status]} ${esc(p.name)}: ${v.title}</h3>` +
-      (r.matches.length ? `<ul style="margin:6px 0;padding-left:18px">${r.matches.map(m => `<li>${esc(m.label)}, ${LEVEL[m.lvl]} (${sev(m.severity).label})</li>`).join("")}</ul>` : "") + `</div>`;
-  }).join("") + notes(info);
+    const { status, matches } = assess(info, p), top = matches.length ? Math.max(...matches.map(m => m.lvl)) : -1;
+    const rest = matches.filter(m => m.lvl < top), heavy = matches.filter(m => m.severity === "SCHWER").map(m => m.label);
+    const lines = [heavy.length ? `Schwere Allergie: ${heavy.join(", ")}` : "", ...[1, 0].filter(l => rest.some(m => m.lvl === l)).map(l => (l ? "Kann auch enthalten: " : "Außerdem Spuren möglich: ") + names(rest, l))].filter(Boolean);
+    return `<div class="result" data-status="${status}"><span class="p">${esc(p.name)}</span><svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="3.500" aria-hidden="true"><path d="${SHAPE[status] || SHAPE.other}"/></svg>
+      <h3>${esc(VERDICT[status](matches))}</h3>${matches.length ? `<ul>${lines.map(l => `<li>${esc(l)}</li>`).join("")}</ul>` : `<span class="s">${esc(EXPLAIN[status](info))}</span>`}</div>`;
+  }).join("");
 }
+const productHead = (name, sub) => `<div class="product"><h2>${esc(name)}</h2>${sub ? `<p class="muted">${esc(sub)}</p>` : ""}</div>`;
 function notes(info) {
   const n = [];
   if (!info.language && (info.text || "").trim()) n.push("Die Zutatenliste ist nicht auf Deutsch und wurde nicht übersetzt. Es können Allergene übersehen worden sein.");
@@ -637,7 +732,7 @@ function notes(info) {
     n.push(`${hidden.join(" und ")} ${hidden.length > 1 ? "können" : "kann"} hier hinter „Gewürze“ oder „Aroma“ stecken, ohne genannt zu werden.`);
   if (!(info.tracesTags || []).length && !zoneText(info.text).slice(1).some(Boolean)) n.push("Zu Spuren steht hier nichts. Das heißt nicht, dass keine enthalten sind.");
   n.push("Vor dem Essen immer die Packung lesen, gerade bei schweren Allergien.");
-  return `<div class="card"><ul class="notes">${n.map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>`;
+  return `<ul class="notes">${n.map(x => `<li>${esc(x)}</li>`).join("")}</ul>`;
 }
 
 // ----------------------- Barcode -----------------------
@@ -651,14 +746,14 @@ function validEan(c) {
 const codeKey = c => /^\d{12}$/.test(c) ? "0" + c : c;
 // Ladeninterne Nummern können in einem anderen Laden ein anderes Produkt sein.
 const isStoreCode = c => /^2\d{12}$/.test(c) || /^[02]\d{7}$/.test(c);
-const editBtn = (code, label) => `<button class="btn btn-primary" style="margin:12px 0" onclick="openEditor('${esc(code)}')">${label}</button>`;
+const editBtn = (code, label) => `<button class="btn btn-primary" style="margin:14px 0 0" onclick="openEditor('${esc(code)}')">${label}</button>`;
 
 let lookupNo = 0;
 async function lookup(raw) {
   const code = codeKey(cleanCode(raw));
-  $("resultArea").innerHTML = "";
+  $("resultArea").innerHTML = ""; $("scanView").classList.add("done"); window.scrollTo(0, 0);
   if (!code) return setStatus("Bitte zuerst einen Barcode scannen oder eingeben.");
-  if (!validEan(code)) return setStatus(`⚠️ „${esc(code)}“ ist kein gültiger Barcode. Bitte neu scannen oder die Ziffern vergleichen.`);
+  if (!validEan(code)) return setStatus(`„${esc(code)}“ ist kein gültiger Barcode. Bitte neu scannen oder die Ziffern vergleichen.`);
   const no = ++lookupNo;
   setLoading(true); setStatus("Suche Produkt ...");
   try {
@@ -679,11 +774,11 @@ const ownInfo = p => ({ text: ownText(p), source: "own", checkedAt: p.checked_at
 function showOwn(p) {
   setStatus("");
   const info = ownInfo(p);
-  finish(p.code, p.name, resultCards(info) +
-    (isStoreCode(p.code) ? `<div class="card">⚠️ Ladeninterner Barcode, gilt nur für ${esc(p.shop || "den Laden der Erfassung")}. Stimmen Name und Packung?</div>` : "") +
-    `<div class="card"><strong>${esc(p.name)}</strong>${p.shop ? " · " + esc(p.shop) : ""}<br><span class="muted">Geprüft am ${dateDe(p.checked_at)}${p.checked_by_name ? " von " + esc(p.checked_by_name) : ""}${p.readers ? " · " + esc(p.readers) : ""}</span>
-     <pre>${esc(p.ingredients)}</pre>${p.ingredients_de ? `<span class="muted">Deutsch:</span><pre>${esc(p.ingredients_de)}</pre>` : ""}
-     ${p.photo_path ? `<button class="btn btn-outline" style="margin:10px 0 0" onclick="showPhoto('${esc(p.code)}')">Foto der Packung zeigen</button><div id="photoBox"></div>` : `<p class="muted">Kein Foto hinterlegt.</p>`}</div>` +
+  finish(p.code, p.name, productHead(p.name, p.shop) + resultCards(info) + notes(info) +
+    (isStoreCode(p.code) ? `<div class="card">Ladeninterner Barcode, gilt nur für ${esc(p.shop || "den Laden der Erfassung")}. Stimmen Name und Packung?</div>` : "") +
+    `<div class="card"><h3>Zutaten</h3><pre>${esc(p.ingredients)}</pre>${p.ingredients_de ? `<p class="muted" style="margin-top:12px">Deutsch</p><pre>${esc(p.ingredients_de)}</pre>` : ""}
+     <p class="muted" style="margin-top:12px">Geprüft am ${dateDe(p.checked_at)}${p.checked_by_name ? " von " + esc(p.checked_by_name) : ""}${p.readers ? ", " + esc(p.readers) : ""}</p>
+     ${p.photo_path ? `<button class="link" onclick="showPhoto('${esc(p.code)}')">Foto der Packung zeigen</button><div id="photoBox"></div>` : `<p class="muted">Kein Foto hinterlegt.</p>`}</div>` +
     editBtn(p.code, "Neu prüfen oder bearbeiten"));
 }
 async function showPhoto(code) {
@@ -704,7 +799,7 @@ async function lookupOff(code, no) {
     if (!r.ok && r.status !== 404) throw new Error("HTTP " + r.status);
     j = await r.json();
   } catch (e) {
-    if (no === lookupNo) setStatus(`⚠️ Weder in eurer Liste, noch ist Open Food Facts erreichbar. Das sagt nichts über das Produkt aus.${editBtn(code, "Produkt erfassen")}`);
+    if (no === lookupNo) setStatus(`Weder in eurer Liste, noch ist Open Food Facts erreichbar. Das sagt nichts über das Produkt aus.${editBtn(code, "Produkt erfassen")}`);
     return;
   }
   if (no !== lookupNo) return;
@@ -723,9 +818,9 @@ async function lookupOff(code, no) {
   }
   setStatus("");
   const info = { text: text + (extra ? "\n" + extra : ""), allergenTags: p.allergens_tags || [], tracesTags: p.traces_tags || [], source: "off", language: german };
-  finish(code, name, resultCards(info) +
-    `<div class="card"><strong>${esc(name)}</strong>${p.brands ? " · " + esc(p.brands) : ""}<br><span class="muted">Quelle: <a href="https://world.openfoodfacts.org/product/${code}" target="_blank" rel="noopener">Open Food Facts</a> (<a href="https://opendatacommons.org/licenses/odbl/1.0/" target="_blank" rel="noopener">ODbL</a>), von Freiwilligen erfasst</span>
-     <pre>${esc(text || "Keine Zutatenliste hinterlegt.")}</pre>${extra ? `<span class="muted">Übersetzung (KI):</span><pre>${esc(extra)}</pre>` : ""}</div>` +
+  finish(code, name, productHead(name, p.brands) + resultCards(info) + notes(info) +
+    `<div class="card"><h3>Zutaten</h3><pre>${esc(text || "Keine Zutatenliste hinterlegt.")}</pre>${extra ? `<p class="muted" style="margin-top:12px">Übersetzung (KI)</p><pre>${esc(extra)}</pre>` : ""}
+     <p class="muted" style="margin-top:12px">Quelle: <a href="https://world.openfoodfacts.org/product/${code}" target="_blank" rel="noopener">Open Food Facts</a> (<a href="https://opendatacommons.org/licenses/odbl/1.0/" target="_blank" rel="noopener">ODbL</a>), von Freiwilligen erfasst</p></div>` +
     editBtn(code, "Mit Packung prüfen und speichern"));
 }
 
@@ -760,7 +855,7 @@ let editPhoto = null, editReaders = "", editReturn = null, editBusy = false;
 function openEditor(code, text) {
   editReturn = $("listView").hidden ? showScanner : showList;
   const p = S.products.get(codeKey(cleanCode(code)));
-  hideAllViews(); $("editView").hidden = false; msg("editStatus", "");
+  hideAllViews(); $("editView").hidden = false; setTab("editView"); msg("editStatus", "");
   editPhoto = null; editReaders = p ? p.readers : "";
   $("edCode").value = code || ""; $("edName").value = p ? p.name : ""; $("edShop").value = p ? p.shop : "";
   $("edText").value = text || (p ? p.ingredients : ""); $("edGerman").value = p ? p.ingredients_de : "";
@@ -803,7 +898,7 @@ function showReads(readers) {
     } else {
       editReaders = `${ok[0].name} und ${ok[1].name} uneinig, von Hand geprüft`;
       const mark = (t, list) => { const set = new Set(list.map(fold)); return t.split(/([\p{L}\p{N}]+)/u).map(w => set.has(fold(w)) && w ? `<mark>${esc(w)}</mark>` : esc(w)).join(""); };
-      $("edDiff").innerHTML = `<div class="card diff"><strong>⚠️ Die KIs lesen unterschiedlich</strong><p class="muted">Vergleiche die markierten Wörter mit der Packung und korrigiere den Text oben.</p>` +
+      $("edDiff").innerHTML = `<div class="card diff"><h3>Die KIs lesen unterschiedlich</h3><p class="muted">Vergleiche die markierten Wörter mit der Packung und korrigiere den Text oben.</p>` +
         [[ok[0], d.a], [ok[1], d.b]].map(([r, l]) => `<b>${esc(r.name)}</b><pre>${mark(r.text, l)}</pre>`).join("") + `</div>`;
       msg("editStatus", "Die beiden KIs sind sich nicht einig. Bitte die markierten Stellen prüfen.");
     }
@@ -850,20 +945,24 @@ function toJpeg(file, maxDim) {
 const toBase64 = blob => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result.split(",")[1]); r.onerror = no; r.readAsDataURL(blob); });
 
 // ----------------------- Ansichten -----------------------
+const TAB = { scanView: "navScan", listView: "listBtn", historyView: "historyBtn", profileView: "navBtn" };
+function setTab(view) { for (const [v, b] of Object.entries(TAB)) v === view ? $(b).setAttribute("aria-current", "page") : $(b).removeAttribute("aria-current"); $("who").textContent = S.me && view !== "loginView" ? S.me.name : ""; window.scrollTo(0, 0); }
+function newScan() { $("resultArea").innerHTML = ""; setStatus(""); $("barcodeInput").value = ""; $("scanView").classList.remove("done"); lookupNo++; setLoading(false); showScanner(); }
 const VIEWS = ["loginView", "scanView", "profileView", "historyView", "listView", "editView"];
 function hideAllViews() { VIEWS.forEach(v => $(v).hidden = true); $("nav").hidden = false; }
-function showScanner() { hideAllViews(); $("scanView").hidden = false; }
-function showProfile() { hideAllViews(); $("profileView").hidden = false; msg("profileStatus", ""); renderProfile(); checkReaders(); loadPeople(); }
-function showHistory() { hideAllViews(); $("historyView").hidden = false; renderHistory(); }
-function showList() { hideAllViews(); $("listView").hidden = false; renderList(); }
+function showScanner() { hideAllViews(); $("scanView").hidden = false; setTab("scanView"); }
+function showProfile() { hideAllViews(); $("profileView").hidden = false; setTab("profileView"); msg("profileStatus", ""); renderProfile(); checkReaders(); loadPeople(); }
+function showHistory() { hideAllViews(); $("historyView").hidden = false; setTab("historyView"); renderHistory(); }
+function showList() { hideAllViews(); $("listView").hidden = false; setTab("listView"); renderList(); }
 function check(code) { showScanner(); $("barcodeInput").value = code; lookup(code); }
 
 function renderHistory() {
   const list = read("fs3_history", []);
-  const item = e => `<div class="hist-item"><div class="hist-main" onclick="check('${esc(e.code)}')"><strong>${esc(e.name)}</strong><span class="muted">Tippen zum Prüfen</span></div>
-    <button class="hist-star" title="Favorit" onclick="toggleFav('${esc(e.code)}')">${e.fav ? "⭐" : "☆"}</button></div>`;
-  $("favSection").innerHTML = list.some(e => e.fav) ? `<div class="section-title">⭐ Favoriten</div>` + list.filter(e => e.fav).map(item).join("") : "";
-  $("historyList").innerHTML = list.filter(e => !e.fav).map(item).join("") || `<p class="empty">Noch nichts gescannt.</p>`;
+  const item = e => `<div class="hist-item"><button class="hist-main" onclick="check('${esc(e.code)}')"><strong>${esc(e.name)}</strong></button>
+    <button class="link" onclick="toggleFav('${esc(e.code)}')">${e.fav ? "Lösen" : "Anheften"}</button></div>`;
+  const fav = list.filter(e => e.fav), rest = list.filter(e => !e.fav);
+  $("favSection").innerHTML = fav.length ? `<h3 class="sub" style="margin-top:0">Angeheftet</h3>${fav.map(item).join("")}<h3 class="sub">Zuletzt gescannt</h3>` : "";
+  $("historyList").innerHTML = rest.map(item).join("") || `<p class="empty">${fav.length ? "Nichts weiter." : "Noch nichts gescannt."}</p>`;
 }
 function toggleFav(code) { write("fs3_history", read("fs3_history", []).map(e => e.code === code ? { ...e, fav: !e.fav } : e)); renderHistory(); }
 
@@ -871,11 +970,10 @@ function renderList() {
   const q = fold($("listSearch").value.trim()), all = [...S.products.values()];
   const due = p => daysOld(p.checked_at) > RECHECK_DAYS;
   const list = all.filter(p => !q || fold(`${p.name} ${p.shop} ${p.code}`).includes(q)).sort((a, b) => due(b) - due(a) || a.name.localeCompare(b.name, "de"));
-  $("listCount").textContent = `${all.length} Produkte, davon ${all.filter(due).length} neu zu prüfen`;
-  $("listItems").innerHTML = list.map(p => `<div class="hist-item"><div class="hist-main" onclick="check('${esc(p.code)}')"><strong>${esc(p.name)}</strong>
-      <span class="muted">${esc([p.shop, (due(p) ? "🔄 abgelaufen, geprüft am " : "geprüft am ") + dateDe(p.checked_at)].filter(Boolean).join(" · "))}</span></div>
-      <button class="hist-star" title="Bearbeiten" onclick="openEditor('${esc(p.code)}')">✏️</button>
-      <button class="hist-star" title="Löschen" onclick="deleteProduct('${esc(p.code)}')">🗑️</button></div>`).join("") || `<p class="empty">${all.length ? "Kein Treffer." : "Noch keine Produkte erfasst."}</p>`;
+  $("listCount").textContent = all.length ? `${all.length} ${all.length === 1 ? "Produkt" : "Produkte"}, davon ${all.filter(due).length} neu zu prüfen` : "Was ihr hier erfasst und prüft, sehen alle von euch.";
+  $("listItems").innerHTML = list.map(p => `<div class="hist-item"><button class="hist-main" onclick="check('${esc(p.code)}')"><strong>${esc(p.name)}</strong>
+      <span class="muted">${p.shop ? esc(p.shop) + ", " : ""}${due(p) ? `<span class="due">neu zu prüfen seit ${dateDe(new Date(p.checked_at).getTime() + RECHECK_DAYS * 864e5)}</span>` : `geprüft am ${dateDe(p.checked_at)}`}</span></button>
+      <button class="link" title="Löschen" onclick="deleteProduct('${esc(p.code)}')">Löschen</button></div>`).join("") || `<p class="empty">${all.length ? "Kein Treffer." : "Noch keine Produkte."}</p>`;
 }
 async function deleteProduct(code) {
   const p = S.products.get(code);
@@ -891,7 +989,7 @@ function exportList() {
 }
 
 // ----------------------- Profil -----------------------
-let newSeverity = "ALLERGIE", saveChain = Promise.resolve();
+let saveChain = Promise.resolve();
 const draft = () => S.me;
 function saveProfile(change) {
   const before = S.me, next = { ...S.me, ...change };
@@ -904,37 +1002,24 @@ function saveProfile(change) {
     } catch (e) { put(before); msg("profileStatus", "Nicht gespeichert, bitte erneut versuchen: " + e.message); $("profileStatus").scrollIntoView({ block: "center" }); }
   });
 }
-function severityChips(selected, onPick, includeNone) {
-  const wrap = document.createElement("div"); wrap.className = "chips";
-  for (const s of includeNone ? [null, ...SEVERITIES] : SEVERITIES) {
-    const b = document.createElement("button");
-    b.className = "chip" + ((s ? s.id === selected : !selected) ? " active" : "");
-    b.textContent = s ? s.short : "Keine"; b.onclick = () => onPick(s ? s.id : null); wrap.appendChild(b);
-  }
-  return wrap;
-}
+const LEVELS = [["", "Kein Problem"], ["UNVERTRAEGLICHKEIT", "Unverträglich"], ["ALLERGIE", "Allergie"], ["SCHWER", "Schwere Allergie"]];
+const levelOptions = (sel, none) => LEVELS.filter(l => none || l[0]).map(([v, t]) => `<option value="${v}"${v === (sel || "") ? " selected" : ""}>${t}</option>`).join("");
 function renderProfile() {
   const me = S.me, person = me.role === "person";
-  $("whoami").textContent = person ? `Profil von ${me.name}` : `Angemeldet als ${me.name}`;
+  $("whoami").textContent = me.name;
   $("ownProfile").hidden = !person; $("sharedProfiles").hidden = person; $("adminBox").hidden = !me.is_admin;
-  $("catalogList").innerHTML = ""; $("extraList").innerHTML = "";
-  for (const def of CATALOG) {
-    const card = document.createElement("div"); card.className = "card"; card.dataset.id = def.id;
-    card.innerHTML = `<strong>${def.emoji} ${esc(def.name)}</strong>`;
-    card.appendChild(severityChips(me.allergens[def.id], id => {
-      const a = { ...draft().allergens }; if (id) a[def.id] = id; else delete a[def.id]; saveProfile({ allergens: a });
-    }, true));
-    $(def.extra ? "extraList" : "catalogList").appendChild(card);
-  }
-  $("customList").innerHTML = "";
-  for (const c of me.customs) {
-    const card = document.createElement("div"); card.className = "card";
-    card.innerHTML = `<button class="del" title="Löschen">🗑️</button><strong>❗ ${esc(c.name)}</strong>${c.keywords.length ? `<br><span class="muted">Auch: ${esc(c.keywords.join(", "))}</span>` : ""}`;
-    card.querySelector(".del").onclick = () => saveProfile({ customs: draft().customs.filter(x => x.id !== c.id) });
-    card.appendChild(severityChips(c.severity, id => saveProfile({ customs: draft().customs.map(x => x.id === c.id ? { ...x, severity: id } : x) }), false));
-    $("customList").appendChild(card);
-  }
-  const chips = severityChips(newSeverity, id => { newSeverity = id; renderProfile(); }, false); chips.id = "newSeverityChips"; $("newSeverityChips").replaceWith(chips);
+  const row = d => `<label class="allergen${me.allergens[d.id] ? " on" : ""}" data-id="${d.id}"><span>${esc(d.name)}</span><select aria-label="${esc(d.name)}">${levelOptions(me.allergens[d.id], true)}</select></label>`;
+  $("catalogList").innerHTML = CATALOG.filter(d => !d.extra).map(row).join(""); $("extraList").innerHTML = CATALOG.filter(d => d.extra).map(row).join("");
+  document.querySelectorAll("#ownProfile .allergen[data-id]").forEach(el => el.querySelector("select").onchange = e => {
+    const a = { ...draft().allergens }; if (e.target.value) a[el.dataset.id] = e.target.value; else delete a[el.dataset.id]; saveProfile({ allergens: a });
+  });
+  $("customList").innerHTML = me.customs.map(c => `<div class="allergen on" data-custom="${esc(c.id)}"><span>${esc(c.name)}${c.keywords.length ? `<br><span class="muted" style="font-weight:400">auch ${esc(c.keywords.join(", "))}</span>` : ""}</span><select aria-label="${esc(c.name)}">${levelOptions(c.severity)}<option value="weg">Entfernen</option></select></div>`).join("");
+  $("customList").querySelectorAll("[data-custom]").forEach(el => el.querySelector("select").onchange = e => {
+    const id = el.dataset.custom, v = e.target.value;
+    saveProfile({ customs: v === "weg" ? draft().customs.filter(x => String(x.id) !== id) : draft().customs.map(x => String(x.id) === id ? { ...x, severity: v } : x) });
+  });
+  const set = [...CATALOG.filter(d => me.allergens[d.id]).map(d => d.name), ...me.customs.map(c => c.name)];
+  $("avoid").textContent = set.length ? "Du meidest " + set.join(", ") + "." : "Noch nichts eingetragen. Wähle unten deine Allergien aus.";
   const label = (p, id) => (CATALOG.find(d => d.id === id) || { name: id }).name + " (" + (sev(p.allergens[id]) || { short: "?" }).short + ")";
   $("sharedList").innerHTML = S.profiles.map(p => `<div class="card"><strong>${esc(p.name)}</strong><br><span class="muted">${esc([...Object.keys(p.allergens).map(id => label(p, id)), ...p.customs.map(c => c.name)].join(", ") || "Noch nichts eingetragen")}</span></div>`).join("");
   const oldA = read("profile", {}), oldC = read("customs", []);
@@ -950,13 +1035,13 @@ function addCustom() {
   if (!name) return;
   const keywords = $("newKeywords").value.split(/[,;]/).map(s => s.trim()).filter(Boolean);
   $("newName").value = $("newKeywords").value = "";
-  saveProfile({ customs: [...draft().customs, { id: Date.now().toString(36), name, keywords, severity: newSeverity }] });
+  saveProfile({ customs: [...draft().customs, { id: Date.now().toString(36), name, keywords, severity: $("newSeverity").value }] });
 }
 async function loadPeople() {
   if (!S.me.is_admin) return;
   try {
     const { people } = await access({ action: "people" });
-    $("peopleList").innerHTML = people.map(p => `<div class="card"><strong>${esc(p.name)}</strong> <span class="muted">${p.role === "viewer" ? "sieht alle Profile" : "sieht nur das eigene Profil"} · ${p.active ? "hat Zugang" : "noch kein Zugang"}</span>
+    $("peopleList").innerHTML = people.map(p => `<div class="card"><strong>${esc(p.name)}</strong><br><span class="muted">${p.role === "viewer" ? "sieht alle Profile" : "sieht nur das eigene Profil"}, ${p.active ? "hat Zugang" : "noch kein Zugang"}</span>
       <div class="row" style="margin:10px 0 0"><button class="btn btn-outline" style="margin:0" data-invite="${esc(p.id)}">Zugangslink</button>${p.active && !p.is_admin ? `<button class="btn btn-outline" style="margin:0" data-lock="${esc(p.id)}">Sperren</button>` : ""}</div><div data-out="${esc(p.id)}"></div></div>`).join("");
     for (const p of people) {
       $("peopleList").querySelector(`[data-invite="${p.id}"]`).onclick = () => invite(p);
@@ -993,8 +1078,10 @@ async function checkReaders() {
 // ----------------------- Events -----------------------
 $("loginForm").onsubmit = login;
 $("logoutBtn").onclick = logout;
-$("listBtn").onclick = showList; $("historyBtn").onclick = showHistory; $("navBtn").onclick = showProfile;
-document.querySelectorAll(".toScan").forEach(b => b.onclick = showScanner);
+$("newSeverity").innerHTML = levelOptions("ALLERGIE");
+$("skin").value = document.documentElement.dataset.skin;
+$("skin").onchange = e => { localStorage.setItem("fs3_skin", e.target.value); applySkin(e.target.value); };
+$("navScan").onclick = newScan; $("listBtn").onclick = showList; $("historyBtn").onclick = showHistory; $("navBtn").onclick = showProfile;
 $("acceptDisclaimerBtn").onclick = () => { write("disclaimerOK", 1); $("disclaimerOverlay").hidden = true; };
 $("scanBtn").onclick = startScan; $("cancelScanBtn").onclick = stopScan;
 $("lookupBtn").onclick = () => lookup($("barcodeInput").value);
