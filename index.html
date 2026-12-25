@@ -218,7 +218,7 @@ details summary::-webkit-details-marker{display:none}
   <p class="muted">Foto-Lesefunktion</p><p id="readerStatus">Prüfe ...</p>
   <button class="link" id="readerTest">Lesefunktion testen</button><br>
   <button class="link" id="logoutBtn">Von diesem Gerät abmelden</button>
-  <p class="muted">FoodScanner 3.8</p>
+  <p class="muted">FoodScanner 3.9</p>
 </main>
 
 <nav id="nav" aria-label="Bereiche" hidden><div>
@@ -1107,7 +1107,7 @@ async function checkReaders() {
   try {
     const { data, error } = await sb.functions.invoke("read-label", { body: { action: "status" } });
     if (error) throw error;
-    $("readerStatus").textContent = `Gemini: ${data.gemini ? "Schlüssel hinterlegt" : "Schlüssel fehlt"} · Nemotron: ${data.second ? "Schlüssel hinterlegt" : "Schlüssel fehlt"}`;
+    $("readerStatus").textContent = `Gemini: ${data.gemini ? "Schlüssel hinterlegt" : "Schlüssel fehlt"}`;
   } catch (e) { $("readerStatus").textContent = "Lesefunktion gerade nicht erreichbar."; }
 }
 
