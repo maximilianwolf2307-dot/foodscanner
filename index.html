@@ -7,6 +7,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#1B5E20">
 <title>FoodScanner</title>
+<meta name="robots" content="noindex, nofollow">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🥗</text></svg>">
 <link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect width=%22100%22 height=%22100%22 fill=%22%232E7D32%22/><text x=%2250%22 y=%2268%22 font-size=%2255%22 text-anchor=%22middle%22>🥗</text></svg>">
 <style>
@@ -31,9 +32,11 @@
   .btn-outline { background: #fff; color: var(--green); border: 2px solid var(--green); }
   .btn:disabled { opacity: .5; }
   .row { display: flex; gap: 8px; margin-bottom: 12px; }
-  input[type=text], input[type=tel] {
+  input[type=text], input[type=tel], textarea {
     flex: 1; padding: 13px; font-size: 1rem; border-radius: 14px; border: 1.5px solid #b9c4b4; background: #fff; width: 100%;
   }
+  textarea { min-height: 150px; font-family: inherit; resize: vertical; }
+  label.fld { display: block; font-size: .85rem; font-weight: 600; margin: 10px 0 4px; }
   .card { background: #fff; border-radius: 14px; padding: 14px; margin-bottom: 12px; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
   .result { color: #fff; border-radius: 14px; padding: 14px; margin-bottom: 12px; }
   .result h3 { margin: 0 0 6px; font-size: 1.05rem; }
@@ -63,66 +66,106 @@
   .hist-main strong { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .hist-star { background: none; border: none; font-size: 1.3rem; cursor: pointer; padding: 4px; }
   .empty { color: var(--muted); font-size: .9rem; padding: 8px 2px; }
+  .notes { margin: 0; padding-left: 18px; font-size: .88rem; } .notes li { margin: 5px 0; }
+  mark { background: #FFD54F; color: #000; padding: 0 2px; border-radius: 3px; }
+  .diff { border: 2px solid var(--orange); }
+  input[type=email], input[type=password] { padding: 13px; font-size: 1rem; border-radius: 14px; border: 1.5px solid #b9c4b4; background: #fff; width: 100%; }
+  #offlineBar { background: #FFF3CD; color: #5f4700; padding: 10px 18px; font-size: .88rem; text-align: center; }
+  .hist-star { min-width: 44px; min-height: 44px; }
 </style>
 </head>
 <body>
 
 <header>
-  <div>
-    <h1>🥗 FoodScanner</h1>
-    <p>Scannen. Prüfen. Sicher essen.</p>
-  </div>
-  <div style="display:flex;gap:8px">
+  <div><h1>🥗 FoodScanner</h1><p>Scannen. Prüfen. Packung lesen.</p></div>
+  <div id="nav" style="display:flex;gap:8px" hidden>
+    <button id="listBtn" title="Unsere Produkte">📦</button>
     <button id="historyBtn" title="Verlauf & Favoriten">🕒</button>
-    <button id="navBtn" title="Allergie-Profil">👤</button>
+    <button id="navBtn" title="Profil">👤</button>
   </div>
 </header>
+<div id="offlineBar" hidden>Datenbank nicht erreichbar. Du siehst den zuletzt geladenen Stand.</div>
 
-<main id="scanView">
+<main id="loginView" hidden>
+  <div class="section-title">Anmelden</div>
+  <p class="muted">Private App. Öffne deinen Zugangslink oder gib den Code ein. Das ist pro Gerät nur einmal nötig.</p>
+  <div id="loginStatus" class="card" role="status" hidden></div>
+  <form id="loginForm">
+    <label class="fld" for="loginCode">Zugangscode</label><input type="text" id="loginCode" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXXX-XXXXX-XXXXX-XXXXX" required>
+    <button class="btn btn-primary" id="loginBtn" style="margin-top:16px">Öffnen</button>
+  </form>
+</main>
+
+<main id="scanView" hidden>
   <button class="btn btn-primary" id="scanBtn">📷&nbsp; Barcode scannen</button>
-  <button class="btn btn-outline" id="photoBtn">📝&nbsp; Zutatenliste fotografieren</button>
+  <button class="btn btn-outline" id="photoBtn">📝&nbsp; Neues Produkt per Foto</button>
   <input type="file" id="photoInput" accept="image/*" capture="environment" hidden>
   <input type="file" id="barcodePhotoInput" accept="image/*" capture="environment" hidden>
   <div class="row">
-    <input type="tel" id="barcodeInput" placeholder="Barcode manuell, z. B. 4017100370007">
-    <button class="btn btn-outline" style="width:auto;margin:0" id="lookupBtn">🔍</button>
+    <input type="tel" id="barcodeInput" aria-label="Barcode" placeholder="Barcode eintippen">
+    <button class="btn btn-outline" style="width:auto;margin:0" id="lookupBtn" title="Suchen">🔍</button>
   </div>
   <div id="spinner" class="spinner" hidden></div>
-  <div id="status" class="card" hidden></div>
+  <div id="status" class="card" role="status" hidden></div>
   <div id="resultArea"></div>
-  <p class="muted" style="text-align:center;margin-top:28px">FoodScanner v1.7 · 17.06.2026</p>
-</main>
-
-<main id="profileView" hidden>
-  <button class="btn btn-outline" id="backBtn">← Zurück zum Scanner</button>
-  <div class="section-title">Die 14 EU-Hauptallergene</div>
-  <div id="catalogList"></div>
-  <div class="section-title">Eigene Allergene</div>
-  <p class="muted">Für alles, was oben fehlt — z. B. Kiwi, Histamin oder Fruktose. Mit KI-Key werden Schreibvarianten automatisch ergänzt.</p>
-  <div id="aiStatus" class="card" hidden></div>
-  <div id="customList"></div>
-  <div class="card">
-    <strong>Neues Allergen hinzufügen</strong>
-    <div class="row" style="margin-top:8px"><input type="text" id="newName" placeholder="Name (z. B. Kiwi)"></div>
-    <div class="row"><input type="text" id="newKeywords" placeholder="Eigene Suchbegriffe (optional, mit Komma)"></div>
-    <div class="chips" id="newSeverityChips"></div>
-    <button class="btn btn-primary" id="addCustomBtn" style="margin-top:10px">Hinzufügen</button>
-  </div>
-  <div class="card" style="background:#E6EFE3">
-    <strong>🤖 KI-Unterstützung (Google Gemini)</strong>
-    <p class="muted">Mit einem kostenlosen API-Key liest die KI Zutatenlisten direkt vom Foto und ergänzt Schreibvarianten. Key erstellen: aistudio.google.com/apikey — der Key bleibt nur auf diesem Gerät.</p>
-    <p class="muted">📌 iPhone-Tipp: Die Home-Bildschirm-App und Safari speichern getrennt. Profil und Key am besten direkt in der Version eintragen, die du täglich nutzt.</p>
-    <div class="row"><input type="text" id="apiKeyInput" placeholder="AIza… oder AQ.…"></div>
-    <button class="btn btn-outline" id="testKeyBtn" style="margin-top:8px">Key testen</button>
-    <p class="muted" id="apiKeyStatus"></p>
-  </div>
+  <p class="muted" style="text-align:center;margin-top:28px">FoodScanner v3.1 · 25.12.2026</p>
 </main>
 
 <main id="historyView" hidden>
-  <button class="btn btn-outline" id="histBackBtn">← Zurück zum Scanner</button>
-  <div id="favSection"></div>
-  <div class="section-title">🕒 Zuletzt geprüft</div>
-  <div id="historyList"></div>
+  <button class="btn btn-outline toScan">← Zurück zum Scanner</button>
+  <div id="favSection"></div><div class="section-title">🕒 Zuletzt gescannt</div><div id="historyList"></div>
+</main>
+
+<main id="listView" hidden>
+  <button class="btn btn-outline toScan">← Zurück zum Scanner</button>
+  <div class="section-title">📦 Unsere geprüften Produkte</div>
+  <p class="muted" id="listCount"></p>
+  <button class="btn btn-primary" id="addBtn">＋ Produkt erfassen</button>
+  <input type="text" id="listSearch" aria-label="Suchen" placeholder="Suchen (Name, Laden, Barcode)" style="margin-bottom:12px">
+  <div id="listItems"></div>
+  <button class="btn btn-outline" id="exportBtn" style="margin-top:14px">Sicherung herunterladen (ohne Fotos)</button>
+</main>
+
+<main id="editView" hidden>
+  <button class="btn btn-outline" id="editBackBtn">← Abbrechen</button>
+  <div class="section-title">Produkt prüfen</div>
+  <button class="btn btn-primary" id="edPhotoBtn">📷&nbsp; Zutatenliste fotografieren</button>
+  <input type="file" id="edPhotoInput" accept="image/*" capture="environment" hidden>
+  <div id="editStatus" class="card" role="status" hidden></div>
+  <div id="edPreview"></div>
+  <label class="fld" for="edCode">Barcode</label><input type="tel" id="edCode" placeholder="8 bis 14 Ziffern">
+  <label class="fld" for="edName">Produktname</label><input type="text" id="edName" maxlength="120">
+  <label class="fld" for="edShop">Laden / Marke</label><input type="text" id="edShop" maxlength="60" list="shops">
+  <datalist id="shops"><option>Hofer</option><option>Billa</option><option>Spar</option><option>Lidl</option><option>Penny</option><option>dm</option><option>Aldi Süd</option><option>Rewe</option><option>Migros</option></datalist>
+  <label class="fld" for="edText">Zutatenliste inkl. „Kann … enthalten“</label><textarea id="edText" maxlength="8000"></textarea>
+  <div id="germanBox" hidden><label class="fld" for="edGerman">Deutsche Übersetzung</label><textarea id="edGerman" maxlength="8000"></textarea>
+    <p class="muted">Ohne Übersetzung wird ein fremdsprachiges Produkt nie grün.</p></div>
+  <div id="edDiff" style="margin-top:12px"></div>
+  <label style="display:flex;gap:10px;margin:14px 0;font-size:.95rem"><input type="checkbox" id="edOk" style="width:24px;height:24px;flex-shrink:0"> <span>Ich habe den Text Wort für Wort mit der Packung verglichen, auch die Spurenhinweise.</span></label>
+  <button class="btn btn-primary" id="edSaveBtn">Speichern</button>
+</main>
+
+<main id="profileView" hidden>
+  <button class="btn btn-outline toScan">← Zurück zum Scanner</button>
+  <div class="section-title" id="whoami"></div>
+  <div id="profileStatus" class="card" role="status" hidden></div>
+  <div id="sharedProfiles" hidden><p class="muted">Du siehst bei jedem Scan das Ergebnis für alle. Ändern kann jede Person nur ihr eigenes Profil.</p><div id="sharedList"></div></div>
+  <div id="ownProfile">
+  <div id="importOld" class="card" hidden>Auf diesem Gerät liegt noch dein Profil aus der alten Version.<button class="btn btn-primary" id="importOldBtn" style="margin:10px 0 0">Übernehmen</button></div>
+  <div class="section-title">Die 14 EU-Hauptallergene</div><div id="catalogList"></div>
+  <div class="section-title">Weitere Allergene</div>
+  <p class="muted">Müssen in der EU nicht hervorgehoben werden und können sich hinter „Gewürze“ oder „Aroma“ verbergen.</p><div id="extraList"></div>
+  <div class="section-title">Eigene Allergene</div><div id="customList"></div>
+  <div class="card"><strong>Neues Allergen hinzufügen</strong>
+    <div class="row" style="margin-top:8px"><input type="text" id="newName" maxlength="60" placeholder="Name (z. B. Kiwi)"></div>
+    <div class="row"><input type="text" id="newKeywords" maxlength="400" placeholder="Weitere Schreibweisen, mit Komma"></div>
+    <div class="chips" id="newSeverityChips"></div>
+    <button class="btn btn-primary" id="addCustomBtn" style="margin-top:10px">Hinzufügen</button></div>
+  </div>
+  <div class="section-title">Foto-Lesefunktion</div><div class="card" id="readerStatus">Prüfe ...</div>
+  <div id="adminBox" hidden><div class="section-title">Zugänge verwalten</div><div id="peopleList">Lade ...</div></div>
+  <div class="section-title">Dieses Gerät</div>
+  <button class="btn btn-outline" id="logoutBtn">Abmelden</button>
 </main>
 
 <div id="disclaimerOverlay" hidden>
@@ -146,26 +189,29 @@
   <button class="btn btn-primary" id="cancelScanBtn">Abbrechen</button>
 </div>
 
-<!-- Reiner-JS-Barcodeleser als Fallback für ältere iPhones (kein WASM nötig) -->
-<script src="https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV" crossorigin="anonymous"></script>
+<!-- Barcodeleser für iPhones -->
+<script src="https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js" integrity="sha384-BzBxP10ZE72aitqj5UMmUsbKFliP/DZqA8Wq+BNNhlIJDGoEd1tpkMYXOg9+n6sB" crossorigin="anonymous"></script>
 <script>
-// ----------------------- Daten -----------------------
 // Stichwortlisten bewusst breit (versteckte Namen, Synonyme, Fachbegriffe).
 const CATALOG = [
-  { id:"gluten", name:"Gluten", emoji:"🌾", tags:["en:gluten"], keywords:["gluten","weizen","gerste","roggen","dinkel","hafer","kamut","malz","seitan","grieß","bulgur","couscous","einkorn","emmer","triticale","graham","paniermehl","semmelbrösel","panko","kleber"] },
-  { id:"milk", name:"Milch / Laktose", emoji:"🥛", tags:["en:milk"], keywords:["milch","laktose","lactose","molke","butter","sahne","rahm","käse","joghurt","quark","kasein","casein","kaseinat","caseinat","laktalbumin","lactalbumin","laktoglobulin","schmand","kefir","mascarpone","ricotta","mozzarella","parmesan","gouda","feta","camembert","cheddar","emmentaler"], excl:["kakaobutter","sheabutter","kokosbutter","erdnussbutter","mandelbutter","cashewbutter","nussbutter","sonnenblumenbutter","samenbutter"] },
-  { id:"eggs", name:"Ei", emoji:"🥚", tags:["en:eggs"], keywords:["eier","hühnerei","vollei","eigelb","eiklar","eipulver","eiweißpulver","ovalbumin","ovomucin","ovomucoid","lysozym","trockenei"] },
-  { id:"peanuts", name:"Erdnüsse", emoji:"🥜", tags:["en:peanuts"], keywords:["erdnuss","erdnüsse","arachis"] },
-  { id:"nuts", name:"Schalenfrüchte (Nüsse)", emoji:"🌰", tags:["en:nuts"], keywords:["haselnuss","haselnüsse","mandel","walnuss","walnüsse","cashew","pistazie","macadamia","pekannuss","pekannüsse","pecannuss","pecannüsse","paranuss","paranüsse","marzipan","persipan","nougat","krokant","schalenfrüchte","schalenfrucht","nüsse"], excl:["erdnuss","erdnüsse","kokosnuss","kokosnüsse","muskatnuss","muskatnüsse","sheabutter"] },
-  { id:"soy", name:"Soja", emoji:"🫘", tags:["en:soybeans"], keywords:["soja","tofu","tempeh","edamame","miso"] },
-  { id:"fish", name:"Fisch", emoji:"🐟", tags:["en:fish"], keywords:["fisch","lachs","thunfisch","kabeljau","hering","sardelle","anchovis","sardine","makrele","forelle","scholle","dorsch","seehecht","surimi","pangasius","tilapia","rotbarsch"] },
-  { id:"crustaceans", name:"Krebstiere", emoji:"🦐", tags:["en:crustaceans"], keywords:["krebstier","garnele","shrimp","krabbe","hummer","languste","scampi","krevette","krill","flusskrebs"] },
-  { id:"molluscs", name:"Weichtiere", emoji:"🦪", tags:["en:molluscs"], keywords:["muschel","tintenfisch","kalmar","auster","schnecke","calamari","oktopus","krake","sepia","abalone"] },
-  { id:"celery", name:"Sellerie", emoji:"🥬", tags:["en:celery"], keywords:["sellerie","celery"] },
-  { id:"mustard", name:"Senf", emoji:"🟡", tags:["en:mustard"], keywords:["senf","mustard"] },
-  { id:"sesame", name:"Sesam", emoji:"⚪", tags:["en:sesame-seeds"], keywords:["sesam","tahin","gomasio"] },
-  { id:"sulphites", name:"Schwefeldioxid / Sulfite", emoji:"🧪", tags:["en:sulphur-dioxide-and-sulphites"], keywords:["sulfit","schwefeldioxid","e220","e221","e222","e223","e224","e226","e227","e228","geschwefelt"] },
-  { id:"lupin", name:"Lupinen", emoji:"🌸", tags:["en:lupin"], keywords:["lupine","lupinen","lupin"] },
+  { id:"gluten", name:"Gluten", emoji:"🌾", tags:["en:gluten"], keywords:["gluten","weizen","gerste","roggen","dinkel","hafer","kamut","malz","seitan","grieß","bulgur","couscous","einkorn","emmer","triticale","graham","paniermehl","semmelbrösel","panko","kleber","=wheat","=barley","=rye","=oats","=oat","=spelt","semolina","=blé","froment","=orge","=seigle","avoine","épeautre","frumento","=orzo","=segale","=avena","=farro","=trigo","=cebada","=centeno","tarwe","=gerst","=rogge","=haver"] },
+  { id:"milk", name:"Milch / Laktose", emoji:"🥛", tags:["en:milk"], keywords:["milch","laktose","lactose","molke","butter","sahne","rahm","käse","joghurt","quark","kasein","casein","kaseinat","caseinat","laktalbumin","lactalbumin","laktoglobulin","schmand","kefir","mascarpone","ricotta","mozzarella","parmesan","gouda","feta","camembert","cheddar","emmentaler","milk","=lait","lactosérum","=beurre","=crème","fromage","=latte","=burro","=panna","formaggio","=leche","mantequilla","=queso","=nata","=melk","=kaas","=boter","=room","=whey","=cream","cheese","yoghurt","yogurt","yaourt"], excl:["kakaobutter","sheabutter","kokosbutter","erdnussbutter","mandelbutter","cashewbutter","nussbutter","sonnenblumenbutter","samenbutter","peanut butter","cocoa butter","shea butter","almond butter","beurre de cacao","beurre de cacahuète","burro di cacao","manteca de cacao","cacaoboter","coconut milk"] },
+  { id:"eggs", name:"Ei", emoji:"🥚", tags:["en:eggs"], keywords:["eier","hühnerei","vollei","eigelb","eiklar","eipulver","eiweißpulver","ovalbumin","ovomucin","ovomucoid","lysozym","trockenei","=ei","=egg","=eggs","=œuf","=œufs","=oeuf","=oeufs","=uovo","=uova","=huevo","=huevos","=ovo","=ovos","=eieren","albumen"] },
+  { id:"peanuts", name:"Erdnüsse", emoji:"🥜", tags:["en:peanuts"], keywords:["erdnuss","erdnüsse","arachis","erdnuß","peanut","groundnut","ground nut","monkey nut","arachid","cacahuet","cacahuèt","cacahuat","=maní","amendoim","=pinda","pindakaas","pinda's","=pindas","jordnød","jordnöt","jordnøt","peanøtt","maapähkin","arašíd","arašid","arahid","arachidow","orzeszki ziemne","orzechy ziemne","orzeszków ziemnych","orzechów ziemnych","burské oř","burských oř","földimogyoró","kikiriki","yer fıstığı","арахис","фъстъ","花生","落花生","ピーナッツ","땅콩"] },
+  { id:"nuts", name:"Schalenfrüchte (Nüsse)", emoji:"🌰", tags:["en:nuts"], keywords:["haselnuss","haselnüsse","mandel","walnuss","walnüsse","cashew","pistazie","macadamia","pekannuss","pekannüsse","pecannuss","pecannüsse","paranuss","paranüsse","marzipan","persipan","nougat","krokant","schalenfrüchte","schalenfrucht","nüsse","hazelnut","almond","walnut","pistachio","=pecan","=pecans","brazil nut","noisette","amande","=noix","pistache","nocciol","mandorl","=noci","pistacch","anacardi","avellana","almendra","=nuez","=nueces","pistacho","anacardo","hazelno","amandel","walno","tree nut","=nuts","fruits à coque","frutta a guscio"], excl:["erdnuss","erdnüsse","kokosnuss","kokosnüsse","muskatnuss","muskatnüsse","sheabutter","noix de coco","noix de muscade","noix de cajou de terre","ground nuts","monkey nuts","noce moscata"] },
+  { id:"soy", name:"Soja", emoji:"🫘", tags:["en:soybeans"], keywords:["soja","tofu","tempeh","edamame","miso","=soy","soya","soybean","=soia","=soja","szoja","=sója","sójov"] },
+  { id:"fish", name:"Fisch", emoji:"🐟", tags:["en:fish"], keywords:["fisch","lachs","thunfisch","kabeljau","hering","sardelle","anchovis","sardine","makrele","forelle","scholle","dorsch","seehecht","surimi","pangasius","tilapia","rotbarsch","=fish","poisson","=pesce","pescado","=vis","salmon","=tuna","=cod","anchov"] },
+  { id:"crustaceans", name:"Krebstiere", emoji:"🦐", tags:["en:crustaceans"], keywords:["krebstier","garnele","shrimp","krabbe","hummer","languste","scampi","krevette","krill","flusskrebs","crustac","crostace","crustáce","schaaldier","prawn","lobster","=crab","crevette","gamber"] },
+  { id:"molluscs", name:"Weichtiere", emoji:"🦪", tags:["en:molluscs"], keywords:["muschel","tintenfisch","kalmar","auster","schnecke","calamari","oktopus","krake","sepia","abalone","mollus","weekdier","mussel","oyster","squid","octopus","clams","scallop"] },
+  { id:"celery", name:"Sellerie", emoji:"🥬", tags:["en:celery"], keywords:["sellerie","celery","celeri","céleri","sedano","=apio","selderij","seleri","=seler","=selera","=selery","=celer","=celeru","=zeller","=aipo"] },
+  { id:"mustard", name:"Senf", emoji:"🟡", tags:["en:mustard"], keywords:["senf","mustard","moutarde","senape","mostaza","mosterd","=gorczyca","hořčic","mustár"] },
+  { id:"sesame", name:"Sesam", emoji:"⚪", tags:["en:sesame-seeds"], keywords:["sesam","tahin","gomasio","sésam","sésamo","sezam","szezám","=susam","ajonjolí","gergelim","ごま","芝麻","кунжут"] },
+  { id:"sulphites", name:"Schwefeldioxid / Sulfite", emoji:"🧪", tags:["en:sulphur-dioxide-and-sulphites"], keywords:["sulfit","schwefeldioxid","e220","e221","e222","e223","e224","e226","e227","e228","geschwefelt","sulphite","sulfite","sulfito","solfit","sulphur dioxide","sulfur dioxide","anhydride sulfureux","anidride solforosa","dióxido de azufre","zwaveldioxide"] },
+  { id:"lupin", name:"Lupinen", emoji:"🌸", tags:["en:lupin"], keywords:["lupine","lupinen","lupin","altramu","altramuz","tremoço","łubin","csillagfürt","vlčí bob","lupiini"] },
+  // Nicht kennzeichnungspflichtig, deshalb ohne Datenbank-Tags:
+  { id:"onion", name:"Zwiebel", emoji:"🧅", extra:true, tags:[], keywords:["zwiebel","schalotte","onion","shallot","oignon","échalot","echalot","cipoll","scalogno","cebolla","cebola","chalota","=ui","=uien","=uienpoeder","=uipoeder","=ajuin","sjalot","cebul","cibul","čebul","hagyma","=luk","=lök","=løg","=ceapă"], excl:["fokhagyma"] },
+  { id:"garlic", name:"Knoblauch", emoji:"🧄", extra:true, tags:[], keywords:["knoblauch","garlic","=ail","=ails","=aglio","=ajo","=ajos","=alho","knoflook","czosn","česnek","cesnak","=česen","fokhagyma","=češnjak","vitlök","hvidløg","hvitløk","=usturoi"] },
 ];
 const SEVERITIES = [
   { id:"UNVERTRAEGLICHKEIT", label:"Unverträglichkeit", short:"Unverträgl.", color:"#F9A825", rank:0 },
@@ -173,269 +219,86 @@ const SEVERITIES = [
   { id:"SCHWER", label:"Schwere Allergie", short:"Schwer", color:"#C62828", rank:2 },
 ];
 const sev = id => SEVERITIES.find(s => s.id === id);
-const TRACE_MARKERS = ["kann spuren","können spuren","spuren von","kann anteile von","kann andere schalenfrüchte","kann enthalten:","may contain","traces of"];
 
-// ----------------------- State -----------------------
-const store = {
-  get profile() { return JSON.parse(localStorage.getItem("profile") || "{}"); },
-  set profile(v) { localStorage.setItem("profile", JSON.stringify(v)); },
-  get customs() { return JSON.parse(localStorage.getItem("customs") || "[]"); },
-  set customs(v) { localStorage.setItem("customs", JSON.stringify(v)); },
-  get apiKey() { return localStorage.getItem("geminiKey") || ""; },
-  set apiKey(v) { localStorage.setItem("geminiKey", v); },
-  get history() { return JSON.parse(localStorage.getItem("history") || "[]"); },
-  set history(v) { localStorage.setItem("history", JSON.stringify(v)); },
-  get disclaimerOK() { return localStorage.getItem("disclaimerOK") === "1"; },
-  set disclaimerOK(v) { localStorage.setItem("disclaimerOK", v ? "1" : "0"); },
-};
-let newSeverity = "ALLERGIE";
-
-// Vorkommen-Stufe: 2 = enthalten (rot, echte Zutat), 1 = kann enthalten (orange,
-// "Kann ... enthalten"/"may contain"), 0 = nur Spuren (gelb, "Kann Spuren von ...").
-const PRESENCE = {
-  2: { title: "⚠️ ACHTUNG — Allergene enthalten!", suffix: "", fixedColor: null },
-  1: { title: "⚠️ Kann Allergene enthalten", suffix: " (kann enthalten)", fixedColor: "#EF6C00" },
-  0: { title: "⚠️ Kann Spuren enthalten", suffix: " (nur Spuren)", fixedColor: "#F9A825" },
-};
-
-// ----------------------- Status & Verlauf -----------------------
-const STATUS = {
-  danger:    { dot: "#C62828", label: "Enthält deine Allergene" },
-  maycontain:{ dot: "#EF6C00", label: "Kann Allergene enthalten" },
-  trace:     { dot: "#F9A825", label: "Kann Spuren enthalten" },
-  ok:        { dot: "#2E7D32", label: "Unbedenklich" },
-  nodata:    { dot: "#616161", label: "Keine Allergen-Daten" },
-  noprofile: { dot: "#9BA897", label: "Kein Profil hinterlegt" },
-};
-
-function productStatus(p) {
-  if (!hasUsableData(p)) return "nodata";
-  if (!hasAnyAllergy()) return "noprofile";
-  const matches = runCheck(p.ingredients_text_de || p.ingredients_text || "", p.allergens_tags || [], p.traces_tags || []);
-  if (!matches.length) return "ok";
-  const maxLvl = Math.max(...matches.map(m => m.lvl));
-  return maxLvl === 2 ? "danger" : maxLvl === 1 ? "maycontain" : "trace";
+// Vereinheitlicht Schreibweisen: Akzente, ß, Trennstriche am Zeilenende, OFF-Unterstriche.
+function fold(t) {
+  return (t || "").replace(/\u00ad/g, "").replace(/[_*]/g, "").replace(/([a-zà-ž])-[ \t]*\r?\n[ \t]*(?=[a-zà-ž])/g, "$1")
+    .replace(/’/g, "'").toLowerCase()
+    .replace(/ß/g, "ss").replace(/ø/g, "o").replace(/ł/g, "l").replace(/ı/g, "i").replace(/œ/g, "oe").replace(/æ/g, "ae")
+    .normalize("NFD").replace(/[\u0300-\u036f]/g, "").normalize("NFC");
+}
+// "=wort" trifft nur ganze Wörter, sonst reicht ein Teiltreffer.
+function hasKeyword(zone, k) {
+  if (k[0] !== "=") return zone.includes(fold(k));
+  const w = fold(k.slice(1)).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp("(^|[^\\p{L}])" + w + "(?![\\p{L}])", "u").test(zone);
 }
 
-function addToHistory(code, name, status) {
-  if (!code) return;
-  const list = store.history;
-  const existing = list.find(e => e.code === code);
-  const fav = existing ? existing.fav : false;
-  const rest = list.filter(e => e.code !== code);
-  store.history = [{ code, name, status, fav, ts: Date.now() }, ...rest].slice(0, 50);
-}
-
-// ----------------------- Prüf-Logik -----------------------
-// Teilt den Zutatentext in drei Zonen: Hauptzutaten, "Kann ... enthalten"-Hinweise
-// (vorsorgliche Kennzeichnung) und "Kann Spuren von ..."-Hinweise. Satzweise, damit
-// auch "Kann Schalenfrüchte enthalten" (Allergen zwischen Kann und enthalten) erkannt wird.
+// Teilt den Text in Hauptzutaten, "Kann ... enthalten" und "Kann Spuren von ...".
+// Nur der Teil AB dem Hinweis wird herabgestuft; Zutaten davor im selben Satz bleiben Zutaten.
+const HINT_START = /(^|[^\p{L}])(kann|konnen|konnte|may|might|spuren|traces?|peut|peuvent|puo|possono|puede|pode|kan|sporen|tracce|trazas|vestigios|moze|muze|mozhe|nyomokban|sledi|slady)(?!\p{L})/u;
+const HINT_MAY = /enthalten|beinhalten|contain|contenir|contenere|contener|conter|bevatten|zawierac|obsahovat|tartalmaz|anteile/;
+const HINT_TRACE = /spuren|trace|tracce|trazas|vestigios|sporen|slady|sladow|stopy|stopov|nyomok|sledi|tragovi/;
 function zoneText(text) {
   const main = [], may = [], trace = [];
-  for (const s of (text || "").toLowerCase().split(/[.!\n;]+/)) {
-    if (!s.trim()) continue;
-    if (/spuren|traces of/.test(s)) trace.push(s);
-    else if (/may contain/.test(s) || /kann anteile/.test(s) ||
-             (/\bkann\b/.test(s) && /(enthalten|beinhalten)/.test(s))) may.push(s);
-    else main.push(s);
+  for (const part of fold(text).split(/[.!\n;]+/)) {
+    if (!part.trim()) continue;
+    const m = HINT_START.exec(part);
+    const at = m ? m.index + m[1].length : 0;
+    const hint = m ? part.slice(at) : "";
+    if (m && HINT_TRACE.test(hint)) { main.push(part.slice(0, at)); trace.push(hint); }
+    else if (m && HINT_MAY.test(hint)) { main.push(part.slice(0, at)); may.push(hint); }
+    else main.push(part);
   }
   return [main.join(" . "), may.join(" . "), trace.join(" . ")];
 }
 
-function runCheck(text, allergenTags, tracesTags) {
+function runCheck(text, allergenTags, tracesTags, person) {
   const matches = [];
-  const [mainText, mayText, traceText] = zoneText(text || "");
-  const profile = store.profile;
-  const clean = (z, excl) => (excl || []).reduce((acc, ex) => acc.split(ex).join(" "), z);
+  const zones = zoneText(text);
+  const profile = person.allergens;
+  const level = (kws, excl) => {
+    for (let i = 0; i < 3; i++) {
+      const z = (excl || []).reduce((acc, ex) => acc.split(fold(ex)).join(" "), zones[i]);
+      if (kws.some(k => hasKeyword(z, k))) return 2 - i;
+    }
+    return null;
+  };
   for (const def of CATALOG) {
     const severity = profile[def.id];
     if (!severity) continue;
-    const inMain = def.keywords.some(k => clean(mainText, def.excl).includes(k));
-    const inMay = def.keywords.some(k => clean(mayText, def.excl).includes(k));
-    const inTrace = def.keywords.some(k => clean(traceText, def.excl).includes(k));
-    const tagInAllergens = def.tags.some(t => allergenTags.includes(t));
-    const tagInTraces = def.tags.some(t => tracesTags.includes(t));
+    let lvl = level(def.keywords, def.excl);
     // Zutatentext hat Vorrang vor den OFF-Tags (die Spuren teils auch als Allergen listen)
-    let lvl = null;
-    if (inMain) lvl = 2;
-    else if (inMay) lvl = 1;
-    else if (inTrace) lvl = 0;
-    else if (tagInTraces) lvl = 0;       // OFF traces_tags = "kann enthalten/Spuren"
-    else if (tagInAllergens) lvl = 2;
+    if (lvl === null && def.tags.some(t => tracesTags.includes(t))) lvl = 0;
+    else if (lvl === null && def.tags.some(t => allergenTags.includes(t))) lvl = 2;
     if (lvl !== null) matches.push({ label: def.name, emoji: def.emoji, severity, lvl });
   }
-  for (const c of store.customs) {
-    const kws = [c.name, ...(c.keywords || [])].map(k => k.toLowerCase());
-    let lvl = null;
-    if (kws.some(k => mainText.includes(k))) lvl = 2;
-    else if (kws.some(k => mayText.includes(k))) lvl = 1;
-    else if (kws.some(k => traceText.includes(k))) lvl = 0;
+  for (const c of person.customs) {
+    const kws = [c.name, ...(c.keywords || [])].map(k => k.trim().replace(/^=+/, "")).filter(Boolean);
+    const lvl = level(kws);
     if (lvl !== null) matches.push({ label: c.name, emoji: "❗", severity: c.severity, lvl });
   }
-  return matches.sort((a, b) => (b.lvl - a.lvl) || (sev(b.severity).rank - sev(a.severity).rank));
+  return sortMatches(matches);
 }
+const sortMatches = list => list.sort((a, b) => (b.lvl - a.lvl) || (sev(b.severity).rank - sev(a.severity).rank));
 
-function hasUsableData(p) {
-  if ((p.allergens_tags || []).length || (p.traces_tags || []).length) return true;
-  const de = (p.ingredients_text_de || "").trim();
-  if (de.length >= 10) return true;
-  const any = (p.ingredients_text || "").trim();
-  return any.length >= 10 && any.includes(",");
-}
-
-function hasAnyAllergy() {
-  return Object.keys(store.profile).length > 0 || store.customs.length > 0;
-}
-
-// Grobe Heuristik: deutscher Zutatentext? Dann ist die KI-Übersetzung unnötig.
-// Bewusst konservativ: im Zweifel "nicht deutsch" -> KI prüft zusätzlich.
+// Deutsch nur bei eindeutigen Wörtern. Im Zweifel "nicht deutsch": dann prüft die KI,
+// und ohne KI gibt es kein grünes Ergebnis.
+const countWords = (text, words) => { const set = new Set(fold(text).split(/[^\p{L}]+/u)); return words.filter(w => set.has(w)).length; };
 function looksGerman(text) {
-  const t = (text || "").toLowerCase();
-  const markers = ["zutaten","kann spuren","enthält","zucker","salz","wasser","milch",
-    "weizen","mehl","kakao","stärke","aroma","öl","butter","hefe","gewürze",
-    "säuerungsmittel","emulgator","vollmilch","haselnüsse"," und "];
-  return markers.filter(m => t.includes(m)).length >= 2;
+  const n = countWords(text, ["zutaten","zucker","salz","speisesalz","wasser","enthalt","enthalten","spuren","kann","und","aus","mit",
+    "weizenmehl","starke","maisstarke","hefe","gewurze","sauerungsmittel","saureregulator","verdickungsmittel","konservierungsstoff",
+    "antioxidationsmittel","farbstoff","vollmilch","vollmilchpulver","magermilch","magermilchpulver","rapsol","sonnenblumenol","palmol",
+    "kakaobutter","kakaomasse","milch","kase","erdnusse","haselnusse","eier","tomaten","zwiebeln","knoblauch","sellerie","pfeffer"]);
+  return n >= 2 && n > foreignScore(text);
 }
-
-// Alle Allergene des Nutzers (Standard + eigene) als {name, emoji, severity}.
-function profileAllergens() {
-  const profile = store.profile;
-  const std = CATALOG.filter(d => profile[d.id]).map(d => ({ name: d.name, emoji: d.emoji, severity: profile[d.id] }));
-  const own = store.customs.map(c => ({ name: c.name, emoji: "❗", severity: c.severity }));
-  return [...std, ...own];
+function foreignScore(text) {
+  return countWords(text, ["ingredients","sugar","salt","water","and","contains","may","wheat","flour","milk","oil","with","of",
+    "ingrediente","ingredientes","ingredienti","sucre","sel","eau","farine","huile","et","de","du","lait","peut","contenir","zucchero","sale","acqua","farina",
+    "olio","di","latte","contenere","azucar","sal","agua","harina","aceite","leche","puede","contener","ingredienten","suiker","zout","van","tarwebloem",
+    "bevatten","bevat","cukier","sol","woda","maka","cukr","voda","mouka","cukor","viz","liszt","secer","sladkor","sare","apa","zahar"]);
 }
-
-// KI-Befunde zurück in Treffer-Objekte (Schweregrad/Emoji stammen aus dem Profil).
-function aiFindingsToMatches(findings) {
-  const byName = new Map(profileAllergens().map(a => [a.name.toLowerCase(), a]));
-  const out = [];
-  for (const f of findings) {
-    const a = byName.get((f.allergenName || "").toLowerCase());
-    if (a) out.push({ label: a.name, emoji: a.emoji, severity: a.severity, lvl: f.lvl });
-  }
-  return out;
-}
-
-// Lokale + KI-Treffer vereinen (höhere Vorkommen-Stufe gewinnt).
-function mergeMatches(local, ai) {
-  const byLabel = new Map();
-  for (const m of [...local, ...ai]) {
-    const ex = byLabel.get(m.label);
-    if (!ex || m.lvl > ex.lvl) byLabel.set(m.label, m);
-  }
-  return [...byLabel.values()].sort((a, b) => (b.lvl - a.lvl) || (sev(b.severity).rank - sev(a.severity).rank));
-}
-
-// ----------------------- UI-Helfer -----------------------
-const $ = id => document.getElementById(id);
-const esc = s => { const d = document.createElement("div"); d.textContent = s; return d.innerHTML; };
-function setStatus(msg) { $("status").hidden = !msg; $("status").innerHTML = msg || ""; }
-function setLoading(b) { $("spinner").hidden = !b; $("scanBtn").disabled = b; $("photoBtn").disabled = b; $("lookupBtn").disabled = b; }
-
-function renderMatchesCard(matches) {
-  if (!hasAnyAllergy()) {
-    return `<div class="card" onclick="showProfile()">ℹ️ Kein Allergie-Profil hinterlegt.<br>Tippe hier, um deine Allergien einzutragen.</div>`;
-  }
-  if (!matches.length) {
-    return `<div class="result" style="background:var(--green)"><h3>✅ Keines deiner Allergene gefunden</h3>
-      <p style="opacity:.9;font-size:.82rem">Ohne Gewähr — im Zweifel immer zusätzlich das Etikett prüfen.</p></div>`;
-  }
-  const maxLvl = Math.max(...matches.map(m => m.lvl));
-  const pres = PRESENCE[maxLvl];
-  // Bei "enthalten" (Stufe 2) die Farbe vom schwersten Allergen; sonst feste Orange/Gelb.
-  const color = pres.fixedColor || sev(matches.find(m => m.lvl === 2).severity).color;
-  const items = matches.map(m =>
-    `<li>${m.emoji} ${esc(m.label)} — ${sev(m.severity).label}${PRESENCE[m.lvl].suffix}</li>`).join("");
-  return `<div class="result" style="background:${color}"><h3>${pres.title}</h3><ul style="margin:6px 0;padding-left:18px">${items}</ul></div>`;
-}
-
-// ----------------------- Produkt-Lookup -----------------------
-async function lookup(barcode) {
-  barcode = (barcode || "").trim();
-  if (!barcode) { setStatus("Bitte zuerst einen Barcode scannen oder eingeben."); return; }
-  setLoading(true); $("resultArea").innerHTML = ""; setStatus(`Suche Produkt ${esc(barcode)} ...`);
-  try {
-    const r = await fetch(`https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(barcode)}.json?lc=de`);
-    const j = await r.json();
-    if (j.status === 1 && j.product) {
-      await handleFoodProduct(j.product);
-    } else {
-      // Schwester-Datenbanken: erkennt zumindest Kosmetik & Non-Food
-      const fallbacks = [
-        ["https://world.openbeautyfacts.org", "Kosmetik-Datenbank"],
-        ["https://world.openproductsfacts.org", "Produkt-Datenbank"],
-      ];
-      let found = false;
-      for (const [base, sourceName] of fallbacks) {
-        try {
-          const r2 = await fetch(`${base}/api/v2/product/${encodeURIComponent(barcode)}.json?lc=de`);
-          const j2 = await r2.json();
-          if (j2.status === 1 && j2.product) {
-            const n = j2.product.product_name_de || j2.product.product_name || "Unbekanntes Produkt";
-            setStatus(`ℹ️ „${esc(n)}“ gefunden (${sourceName}) — das ist kein Lebensmittel bzw. es liegen keine Zutatendaten vor.<br><br>Für den Allergie-Check bitte die Zutatenliste fotografieren.`);
-            found = true;
-            break;
-          }
-        } catch (e) { /* nächste Quelle */ }
-      }
-      if (!found) setStatus(`❌ Produkt in keiner Datenbank gefunden (Barcode: ${esc(barcode)}).<br><br>Tipp: Fotografiere stattdessen die Zutatenliste — das funktioniert bei jedem Produkt.<br>
-        <a class="btn btn-outline" style="margin:12px 0 0;display:block;text-align:center;text-decoration:none"
-           href="https://de.openfoodfacts.org/cgi/product.pl?type=add&code=${encodeURIComponent(barcode)}" target="_blank" rel="noopener">➕ Bei Open Food Facts ergänzen</a>
-        <span class="muted">Öffnet die offizielle Seite — dort mit Fotos beitragen, die Community prüft nach.</span>`);
-    }
-  } catch (e) {
-    setStatus("⚠️ Fehler beim Abruf. Ist eine Internetverbindung vorhanden?");
-  }
-  setLoading(false);
-}
-
-async function handleFoodProduct(p) {
-  setStatus("");
-  const name = p.product_name_de || p.product_name || "Unbekanntes Produkt";
-  const ingredients = p.ingredients_text_de || p.ingredients_text || "Keine Zutatenliste hinterlegt.";
-  const usable = hasUsableData(p);
-  let matches = [];
-  let viaAi = false;
-  if (usable) {
-    const text = (p.ingredients_text_de || p.ingredients_text || "");
-    matches = runCheck(text, p.allergens_tags || [], p.traces_tags || []);
-    // KI-Sicherheitsnetz: ist die Zutatenliste fremdsprachig (greifen die deutschen
-    // Stichwörter also nicht), prüft Gemini den Text zusätzlich und übersetzt selbst.
-    if (store.apiKey && hasAnyAllergy() && text.trim() && !looksGerman(text)) {
-      setStatus("🤖 Fremdsprachige Zutaten werden zusätzlich per KI geprüft ...");
-      try {
-        const findings = await analyzeAllergens(text, profileAllergens().map(a => a.name));
-        matches = mergeMatches(matches, aiFindingsToMatches(findings));
-        viaAi = true;
-      } catch (e) { /* KI nicht erreichbar -> lokales Ergebnis behalten */ }
-      setStatus("");
-    }
-  }
-  let html = "";
-  if (!usable) {
-    html += `<div class="result" style="background:var(--grey)"><h3>❓ Keine Allergen-Daten vorhanden</h3>
-      <p>Für dieses Produkt sind in der Datenbank keine verwertbaren Zutaten oder Allergene hinterlegt.
-      Nutze „📝 Zutatenliste fotografieren“, um die Packung direkt zu prüfen.</p></div>`;
-  } else {
-    html += renderMatchesCard(matches);
-    if (viaAi) html += `<p class="muted">🤖 Fremdsprachige Zutatenliste automatisch per KI übersetzt und geprüft.</p>`;
-  }
-  const code = p.code || p._id || "";
-  html += `<div class="card"><strong>${esc(name)}</strong><br><span class="muted">Zutaten:</span><pre>${esc(ingredients)}</pre></div>`;
-  if (code) {
-    const isFav = store.history.some(e => e.code === code && e.fav);
-    html += `<button class="btn btn-outline" id="favProductBtn" data-code="${esc(code)}" data-name="${esc(name)}">${isFav ? "⭐ In Favoriten" : "☆ Zu Favoriten hinzufügen"}</button>`;
-  }
-  $("resultArea").innerHTML = html;
-  if (code) {
-    const maxLvl = matches.length ? Math.max(...matches.map(m => m.lvl)) : -1;
-    const status = !usable ? "nodata" : !hasAnyAllergy() ? "noprofile"
-      : maxLvl < 0 ? "ok" : maxLvl === 2 ? "danger" : maxLvl === 1 ? "maycontain" : "trace";
-    addToHistory(code, name, status);
-    const btn = $("favProductBtn");
-    if (btn) btn.onclick = () => { toggleFav(code); btn.textContent = store.history.some(e => e.code === code && e.fav) ? "⭐ In Favoriten" : "☆ Zu Favoriten hinzufügen"; };
-  }
-}
+const looksForeign = text => foreignScore(text) >= 2 && !looksGerman(text);
 
 // ----------------------- Barcode-Scanner -----------------------
 // Stufe 1: nativer BarcodeDetector (Chrome/Android, hardwarebeschleunigt).
@@ -638,308 +501,517 @@ function stopScan() {
   $("scannerOverlay").hidden = true;
 }
 
-// ----------------------- Gemini -----------------------
-function sanitizeApiKey(raw) {
-  // 1) Aus einem eingefügten cURL-Beispiel den Wert hinter x-goog-api-key ziehen
-  const h = raw.match(/x-goog-api-key:?\s*['"]?([A-Za-z0-9._\-]{20,})/i);
-  if (h) return h[1];
-  // 2) Bekannte Key-Formate direkt erkennen: alt "AIza..." oder neu "AQ...."
-  const m = raw.match(/(AIza[A-Za-z0-9._\-]{20,}|AQ\.[A-Za-z0-9._\-]{20,})/);
-  if (m) return m[1];
-  // 3) Sonst nur offensichtlichen Ballast (Leerzeichen/Anführungszeichen) entfernen
-  return raw.replace(/[\s"'\\]/g, "");
-}
+// ----------------------- Verbindung & Daten -----------------------
+// Der Schlüssel ist ein öffentlicher Client-Schlüssel. Den Zugriff regeln Login und Datenbankregeln.
+const sb = supabase.createClient("https://qtndnhbhkaewqsgmipbn.supabase.co", "sb_publishable_XNZHWe52jnudVZme58PiAQ_MGWdHUey");
+const RECHECK_DAYS = 90;
+const S = { user: null, me: null, profiles: [], products: new Map(), offline: false };
+const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } };
+const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* Speicher voll: nur der Offline-Stand fehlt */ } };
+const must = ({ data, error }) => { if (error) throw error; return data; };
+const withTimeout = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error("Zeitüberschreitung")), ms))]);
 
-// Prüft den hinterlegten Key mit einem winzigen Aufruf direkt gegen Google.
-async function testApiKey() {
-  if (!store.apiKey) return;
-  $("apiKeyStatus").textContent = "⏳ Teste Key bei Google ...";
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");
+function setStatus(html) { $("status").hidden = !html; $("status").innerHTML = html || ""; }
+function setLoading(b) { $("spinner").hidden = !b; for (const id of ["scanBtn", "photoBtn", "lookupBtn"]) $(id).disabled = b; }
+function msg(id, text) { $(id).hidden = !text; $(id).textContent = text || ""; }
+const dateDe = t => new Date(t).toLocaleDateString("de-AT");
+const daysOld = t => (Date.now() - new Date(t).getTime()) / 864e5;
+
+function saveCache() { write("fs3_cache", { user: S.user, me: S.me, profiles: S.profiles, products: [...S.products.values()], ts: Date.now() }); }
+function loadCache(userId) {
+  const c = read("fs3_cache", null);
+  if (!c || !c.user || !c.me || (userId && c.user.id !== userId)) return false;
+  Object.assign(S, { user: c.user, me: c.me, profiles: c.profiles, products: new Map(c.products.map(p => [p.code, p])) });
+  return true;
+}
+async function loadAll() {
+  // Die Datenbank liefert nur, was diese Person sehen darf: sich selbst oder (Eltern) alle.
+  const people = must(await sb.from("people").select("id,name,role,is_admin,user_id,allergens,customs").order("name"));
+  const me = people.find(p => p.user_id === S.user.id);
+  if (!me) return false;
+  const products = new Map();
+  for (let from = 0; ; from += 500) {
+    const page = must(await sb.from("products").select("*").order("code").range(from, from + 499));
+    page.forEach(p => products.set(p.code, p));
+    if (page.length < 500) break;
+  }
+  Object.assign(S, { me, profiles: people.filter(p => p.role === "person"), products });
+  saveCache();
+  return true;
+}
+function setOffline(b) { S.offline = b; $("offlineBar").hidden = !b; }
+
+async function boot() {
+  // Zugangslink: Code nur ins Feld übernehmen und aus der Adresse löschen, eingelöst wird erst per Tipp.
+  const m = location.hash.match(/^#zugang=([A-Za-z0-9-]{20,30})$/);
+  if (m) { history.replaceState(null, "", location.pathname + location.search); $("loginCode").value = m[1]; }
+  let session = null;
+  try { session = (await withTimeout(sb.auth.getSession(), 6000)).data.session; } catch (e) { /* offline */ }
+  if (session) return enter(session.user);
+  // Kein Netz: mit dem letzten Stand weiterarbeiten, aber nur nach früherem Login auf diesem Gerät.
+  if (!navigator.onLine && loadCache()) { setOffline(true); return showScanner(); }
+  showLogin();
+}
+async function enter(user) {
+  S.user = { id: user.id };
   try {
-    await gemini([{ text: "ping" }]);
-    $("apiKeyStatus").textContent = "✅ Key funktioniert — KI-Unterstützung ist aktiv.";
+    if (!(await withTimeout(loadAll(), 12000))) {
+      await sb.auth.signOut({ scope: "local" });
+      return showLogin("Dieser Zugang wurde gesperrt. Lass dir einen neuen Zugangslink geben.");
+    }
+    setOffline(false);
   } catch (e) {
-    $("apiKeyStatus").textContent = "❌ Key abgelehnt: " + e.message + " — bitte auf aistudio.google.com/apikey den aktuellen Schlüssel kopieren (Kopier-Symbol neben dem Key).";
+    if (!loadCache(user.id)) return showLogin("Die Datenbank ist nicht erreichbar. Falls sie pausiert ist: im Supabase-Dashboard auf „Resume project“ tippen.");
+    setOffline(true);
   }
+  S.me.role === "person" && !hasAllergens(S.me) && !S.offline ? showProfile() : showScanner();
 }
-
-async function gemini(parts) {
-  const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent", {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "x-goog-api-key": store.apiKey },
-    body: JSON.stringify({ contents: [{ parts }] }),
-  });
-  if (!r.ok) throw new Error(`Gemini-Fehler ${r.status}${r.status === 400 || r.status === 403 ? " — ist der API-Key korrekt?" : ""}`);
-  const j = await r.json();
-  return j.candidates[0].content.parts[0].text;
-}
-
-// Prüft eine (auch fremdsprachige) Zutatenliste per KI gegen die übergebenen Allergen-Namen.
-// Gemini übersetzt selbst und erkennt Synonyme, versteckte Namen und E-Nummern.
-async function analyzeAllergens(text, allergenNames) {
-  if (!text || !text.trim() || !allergenNames.length) return [];
-  const prompt = "Du bist ein Assistent für Lebensmittelallergien. Es folgt eine Zutatenliste, " +
-    "die in einer beliebigen Sprache verfasst sein kann:\n---\n" + text + "\n---\n" +
-    "Der Nutzer reagiert auf folgende Allergene (deutsche Namen): " + allergenNames.join("; ") + "\n" +
-    "Prüfe für JEDES dieser Allergene, ob es in der Zutatenliste vorkommt. " +
-    "Berücksichtige Übersetzungen in alle Sprachen, Synonyme, versteckte Bezeichnungen, " +
-    "Fachbegriffe und E-Nummern. Unterscheide VIER Fälle:\n" +
-    "- \"enthalten\": als reguläre Zutat enthalten\n" +
-    "- \"kann_enthalten\": NUR in einem vorsorglichen Hinweis 'Kann ... enthalten' / 'May contain ...' genannt\n" +
-    "- \"spuren\": NUR in einem Spuren-Hinweis 'Kann Spuren von ... enthalten' / 'May contain traces of ...'\n" +
-    "- \"nein\": kommt nicht vor\n" +
-    "WICHTIG zu Schalenfrüchten/Nüssen: Als Schalenfrucht zählen AUSSCHLIESSLICH Mandel, Haselnuss, " +
-    "Walnuss, Cashew, Pekannuss, Paranuss, Pistazie und Macadamia. KEINE Schalenfrucht (NICHT melden) sind: " +
-    "Sheabutter/Karité/shea, Kokos/coconut, Muskatnuss/nutmeg, Pinienkerne. Erdnuss ist ein eigenes Allergen. " +
-    "Melde ein Allergen nur, wenn es eindeutig vorkommt — erfinde nichts und rate nicht.\n" +
-    "Antworte AUSSCHLIESSLICH mit JSON, ohne Markdown und ohne Erklärung: " +
-    "[{\"allergen\":\"<exakter Name aus der Liste>\",\"status\":\"enthalten|kann_enthalten|spuren|nein\"}]";
-  return parseFindings(await gemini([{ text: prompt }]), allergenNames);
-}
-
-function parseFindings(raw, knownNames) {
-  const cleaned = (raw || "").trim().replace(/^```json/i, "").replace(/^```/, "").replace(/```$/, "").trim();
-  const start = cleaned.indexOf("["), end = cleaned.lastIndexOf("]");
-  if (start < 0 || end <= start) return [];
-  let arr;
-  try { arr = JSON.parse(cleaned.slice(start, end + 1)); } catch (e) { return []; }
-  if (!Array.isArray(arr)) return [];
-  const knownLower = knownNames.map(n => n.toLowerCase());
-  const lvlOf = { enthalten: 2, kann_enthalten: 1, spuren: 0 };
-  const seen = new Map();
-  for (const o of arr) {
-    if (!o || typeof o !== "object") continue;
-    const name = resolveName((o.allergen || "").toString(), knownNames, knownLower);
-    const status = (o.status || "").toString().trim().toLowerCase();
-    if (!name || !(status in lvlOf)) continue;
-    const finding = { allergenName: name, lvl: lvlOf[status] };
-    const ex = seen.get(name);
-    if (!ex || finding.lvl > ex.lvl) seen.set(name, finding);
+function showLogin(text) { hideAllViews(); $("nav").hidden = true; $("loginView").hidden = false; msg("loginStatus", text); }
+async function access(body) {
+  const { data, error } = await withTimeout(sb.functions.invoke("access", { body }), 25000);
+  if (error) {
+    let m = "Keine Verbindung.";
+    try { m = (await error.context.json()).error || m; } catch (e) { /* keine Details */ }
+    throw new Error(m);
   }
-  return [...seen.values()];
+  return data;
+}
+async function login(ev) {
+  ev.preventDefault();
+  $("loginBtn").disabled = true; msg("loginStatus", "Zugang wird geöffnet ...");
+  try {
+    const t = await access({ action: "redeem", code: $("loginCode").value });
+    const { data, error } = await sb.auth.verifyOtp({ token_hash: t.token_hash, type: t.type });
+    if (error) throw error;
+    $("loginCode").value = ""; await enter(data.user);
+  } catch (e) { msg("loginStatus", e.message); }
+  $("loginBtn").disabled = false;
+}
+async function logout() {
+  if (!confirm("Wirklich abmelden? Für dieses Gerät brauchst du danach einen neuen Zugangslink.")) return;
+  await sb.auth.signOut({ scope: "local" });
+  localStorage.removeItem("fs3_cache"); localStorage.removeItem("fs3_history");
+  Object.assign(S, { user: null, me: null, profiles: [], products: new Map() });
+  $("resultArea").innerHTML = ""; setStatus(""); showLogin("Abgemeldet.");
 }
 
-// Ordnet einen von der KI zurückgegebenen Namen einem bekannten Profil-Allergen zu.
-function resolveName(returned, knownNames, knownLower) {
-  const r = returned.trim().toLowerCase();
-  if (!r) return null;
-  let i = knownLower.indexOf(r);
-  if (i >= 0) return knownNames[i];
-  i = knownLower.findIndex(k => r.includes(k) || k.includes(r));
-  return i >= 0 ? knownNames[i] : null;
+// ----------------------- Prüfung je Person -----------------------
+const hasAllergens = p => Object.keys(p.allergens || {}).length + (p.customs || []).length > 0;
+
+// info: { text, allergenTags, tracesTags, source: "own"|"off", language: bool, checkedAt, complete }
+// Grün ("ok") gibt es ausschließlich für selbst geprüfte, frische, vollständig verstandene Einträge.
+function assess(info, profile) {
+  if (!hasAllergens(profile)) return { status: "noprofile", matches: [] };
+  const matches = runCheck(info.text, info.allergenTags || [], info.tracesTags || [], profile);
+  if (matches.length) return { status: ["trace", "maycontain", "danger"][Math.max(...matches.map(m => m.lvl))], matches };
+  if ((info.text || "").trim().length < 3 || !info.language) return { status: "unclear", matches };
+  if (info.source !== "own") return { status: "unconfirmed", matches };
+  return { status: daysOld(info.checkedAt) <= RECHECK_DAYS ? "ok" : "recheck", matches };
+}
+const RESULT = {
+  danger:      { color: "#C62828", title: "Enthält Allergene" },
+  maycontain:  { color: "#BF4A00", title: "Kann Allergene enthalten" },
+  trace:       { color: "#8A5A00", title: "Kann Spuren enthalten" },
+  ok:          { color: "#2E7D32", title: "Nichts gefunden, selbst geprüft" },
+  recheck:     { color: "#5B6770", title: "Prüfung abgelaufen, Packung neu vergleichen" },
+  unconfirmed: { color: "#5B6770", title: "Nichts gefunden, aber unbestätigt" },
+  unclear:     { color: "#5B6770", title: "Nicht prüfbar, keine Entwarnung" },
+  noprofile:   { color: "#5B6770", title: "Keine Allergien eingetragen" },
+};
+const ICON = { danger: "⛔", maycontain: "⚠️", trace: "⚠️", ok: "✅", recheck: "🔄", unconfirmed: "❔", unclear: "❔", noprofile: "👤" };
+const LEVEL = { 2: "enthalten", 1: "kann enthalten sein", 0: "Spuren möglich" };
+function resultCards(info) {
+  return S.profiles.map(p => {
+    const r = assess(info, p), v = RESULT[r.status];
+    return `<div class="result" data-status="${r.status}" style="background:${v.color}"><h3>${ICON[r.status]} ${esc(p.name)}: ${v.title}</h3>` +
+      (r.matches.length ? `<ul style="margin:6px 0;padding-left:18px">${r.matches.map(m => `<li>${esc(m.label)}, ${LEVEL[m.lvl]} (${sev(m.severity).label})</li>`).join("")}</ul>` : "") + `</div>`;
+  }).join("") + notes(info);
+}
+function notes(info) {
+  const n = [];
+  if (!info.language && (info.text || "").trim()) n.push("Die Zutatenliste ist nicht auf Deutsch und wurde nicht übersetzt. Es können Allergene übersehen worden sein.");
+  const hidden = CATALOG.filter(d => d.extra && S.profiles.some(p => p.allergens[d.id]) && !d.keywords.some(k => hasKeyword(fold(info.text), k))).map(d => d.name);
+  if (hidden.length && /gewurz|wurze|aroma|bruhe|spice|seasoning|flavour|flavor|epice|spezie|especia|specerij|krauter/.test(fold(info.text)))
+    n.push(`${hidden.join(" und ")} ${hidden.length > 1 ? "können" : "kann"} hier hinter „Gewürze“ oder „Aroma“ stecken, ohne genannt zu werden.`);
+  if (!(info.tracesTags || []).length && !zoneText(info.text).slice(1).some(Boolean)) n.push("Zu Spuren steht hier nichts. Das heißt nicht, dass keine enthalten sind.");
+  n.push("Vor dem Essen immer die Packung lesen, gerade bei schweren Allergien.");
+  return `<div class="card"><ul class="notes">${n.map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>`;
 }
 
-async function photoSelected(file) {
-  if (!store.apiKey) {
-    setStatus("⚠️ Für den Foto-Scan wird ein Gemini API-Key benötigt (Profil → KI-Unterstützung). Kostenlos auf aistudio.google.com/apikey.");
+// ----------------------- Barcode -----------------------
+const cleanCode = c => String(c ?? "").replace(/[\s-]/g, "");
+function validEan(c) {
+  if (!/^(\d{8}|\d{12,14})$/.test(c)) return false;
+  const d = [...c].map(Number), check = d.pop();
+  const sum = d.reverse().reduce((a, n, i) => a + n * (i % 2 ? 1 : 3), 0);
+  return (10 - sum % 10) % 10 === check;
+}
+const codeKey = c => /^\d{12}$/.test(c) ? "0" + c : c;
+// Ladeninterne Nummern können in einem anderen Laden ein anderes Produkt sein.
+const isStoreCode = c => /^2\d{12}$/.test(c) || /^[02]\d{7}$/.test(c);
+const editBtn = (code, label) => `<button class="btn btn-primary" style="margin:12px 0" onclick="openEditor('${esc(code)}')">${label}</button>`;
+
+let lookupNo = 0;
+async function lookup(raw) {
+  const code = codeKey(cleanCode(raw));
+  $("resultArea").innerHTML = "";
+  if (!code) return setStatus("Bitte zuerst einen Barcode scannen oder eingeben.");
+  if (!validEan(code)) return setStatus(`⚠️ „${esc(code)}“ ist kein gültiger Barcode. Bitte neu scannen oder die Ziffern vergleichen.`);
+  const no = ++lookupNo;
+  setLoading(true); setStatus("Suche Produkt ...");
+  try {
+    let own = S.products.get(code);
+    try {
+      own = must(await withTimeout(sb.from("products").select("*").eq("code", code).maybeSingle(), 5000));
+      own ? S.products.set(code, own) : S.products.delete(code);
+      setOffline(false); saveCache();
+    } catch (e) { setOffline(true); }
+    if (no !== lookupNo) return;
+    if (own) return showOwn(own);
+    await lookupOff(code, no);
+  } finally { if (no === lookupNo) setLoading(false); }
+}
+const ownText = p => p.ingredients + (p.ingredients_de ? "\n" + p.ingredients_de : "");
+const ownInfo = p => ({ text: ownText(p), source: "own", checkedAt: p.checked_at, language: (looksGerman(p.ingredients) || !!p.ingredients_de || p.ingredients.length < 25) });
+
+function showOwn(p) {
+  setStatus("");
+  const info = ownInfo(p);
+  finish(p.code, p.name, resultCards(info) +
+    (isStoreCode(p.code) ? `<div class="card">⚠️ Ladeninterner Barcode, gilt nur für ${esc(p.shop || "den Laden der Erfassung")}. Stimmen Name und Packung?</div>` : "") +
+    `<div class="card"><strong>${esc(p.name)}</strong>${p.shop ? " · " + esc(p.shop) : ""}<br><span class="muted">Geprüft am ${dateDe(p.checked_at)}${p.checked_by_name ? " von " + esc(p.checked_by_name) : ""}${p.readers ? " · " + esc(p.readers) : ""}</span>
+     <pre>${esc(p.ingredients)}</pre>${p.ingredients_de ? `<span class="muted">Deutsch:</span><pre>${esc(p.ingredients_de)}</pre>` : ""}
+     ${p.photo_path ? `<button class="btn btn-outline" style="margin:10px 0 0" onclick="showPhoto('${esc(p.code)}')">Foto der Packung zeigen</button><div id="photoBox"></div>` : `<p class="muted">Kein Foto hinterlegt.</p>`}</div>` +
+    editBtn(p.code, "Neu prüfen oder bearbeiten"));
+}
+async function showPhoto(code) {
+  const p = S.products.get(code), box = $("photoBox");
+  if (!p || !box) return;
+  box.textContent = "Lade Foto ...";
+  try {
+    const { signedUrl } = must(await sb.storage.from("labels").createSignedUrl(p.photo_path, 300));
+    const img = new Image(); img.alt = "Foto der Zutatenliste"; img.style.cssText = "width:100%;border-radius:10px;margin-top:10px"; img.src = signedUrl;
+    box.replaceChildren(img);
+  } catch (e) { box.textContent = "Das Foto ist gerade nicht erreichbar."; }
+}
+
+async function lookupOff(code, no) {
+  let j;
+  try {
+    const r = await withTimeout(fetch(`https://world.openfoodfacts.org/api/v2/product/${code}.json?lc=de&fields=code,lang,product_name,product_name_de,brands,ingredients_text,ingredients_text_de,allergens_tags,traces_tags`), 12000);
+    if (!r.ok && r.status !== 404) throw new Error("HTTP " + r.status);
+    j = await r.json();
+  } catch (e) {
+    if (no === lookupNo) setStatus(`⚠️ Weder in eurer Liste, noch ist Open Food Facts erreichbar. Das sagt nichts über das Produkt aus.${editBtn(code, "Produkt erfassen")}`);
     return;
   }
-  setLoading(true); $("resultArea").innerHTML = ""; setStatus("🤖 KI liest die Zutatenliste ...");
-  try {
-    const base64 = await downscaleToJpegBase64(file, 1536);
-    const text = (await gemini([
-      { text: "Auf dem Foto ist eine Lebensmittelverpackung. Extrahiere die vollständige Zutatenliste exakt wie aufgedruckt, inklusive Allergen-Hinweisen wie 'Kann Spuren von ... enthalten'. Korrigiere offensichtliche Lesefehler. Antworte NUR mit dem Text der Zutatenliste, ohne Kommentar. Wenn keine Zutatenliste erkennbar ist, antworte exakt mit: KEINE_ZUTATEN" },
-      { inline_data: { mime_type: "image/jpeg", data: base64 } },
-    ])).trim();
-    if (text.includes("KEINE_ZUTATEN")) {
-      setStatus("⚠️ Die KI konnte keine Zutatenliste im Foto erkennen. Bitte die Zutatenliste flach und gut beleuchtet fotografieren.");
-    } else {
-      let matches = runCheck(text, [], []);
-      let viaAi = false;
-      // Fremdsprachige Zutatenliste -> Gemini prüft zusätzlich (übersetzt + erkennt Synonyme).
-      if (store.apiKey && hasAnyAllergy() && !looksGerman(text)) {
-        setStatus("🤖 Fremdsprachige Zutaten werden zusätzlich per KI geprüft ...");
-        try {
-          const findings = await analyzeAllergens(text, profileAllergens().map(a => a.name));
-          matches = mergeMatches(matches, aiFindingsToMatches(findings));
-          viaAi = true;
-        } catch (e) { /* lokales Ergebnis behalten */ }
-      }
-      setStatus("");
-      $("resultArea").innerHTML = renderMatchesCard(matches) +
-        (viaAi ? `<p class="muted">🤖 Fremdsprachige Zutatenliste automatisch per KI übersetzt und geprüft.</p>` : "") +
-        `<div class="card"><span class="muted">🤖 Zutaten (per KI gelesen):</span><pre>${esc(text)}</pre></div>`;
-    }
-  } catch (e) {
-    setStatus(`⚠️ ${esc(e.message)}`);
+  if (no !== lookupNo) return;
+  if (j.status !== 1 || !j.product)
+    return setStatus(`Dieses Produkt ist noch nicht bekannt (${esc(code)}).<br>Einmal erfassen, danach erkennt es der Scanner bei allen von euch.${editBtn(code, "Produkt erfassen")}`);
+  const p = j.product, name = p.product_name_de || p.product_name || "Unbekanntes Produkt";
+  const text = (p.ingredients_text_de || p.ingredients_text || "").trim();
+  let german = p.ingredients_text_de ? !looksForeign(text) : looksGerman(text), extra = "";
+  if (text.length >= 3 && !german && !S.offline) {
+    setStatus("Fremdsprachige Zutaten werden übersetzt ...");
+    try {
+      const [r] = await callReader({ action: "translate", text: text.slice(0, 8000) });
+      if (r.ok && r.german) { extra = r.german; german = true; }
+    } catch (e) { /* bleibt "nicht prüfbar" */ }
+    if (no !== lookupNo) return;
   }
-  setLoading(false);
+  setStatus("");
+  const info = { text: text + (extra ? "\n" + extra : ""), allergenTags: p.allergens_tags || [], tracesTags: p.traces_tags || [], source: "off", language: german };
+  finish(code, name, resultCards(info) +
+    `<div class="card"><strong>${esc(name)}</strong>${p.brands ? " · " + esc(p.brands) : ""}<br><span class="muted">Quelle: <a href="https://world.openfoodfacts.org/product/${code}" target="_blank" rel="noopener">Open Food Facts</a> (<a href="https://opendatacommons.org/licenses/odbl/1.0/" target="_blank" rel="noopener">ODbL</a>), von Freiwilligen erfasst</span>
+     <pre>${esc(text || "Keine Zutatenliste hinterlegt.")}</pre>${extra ? `<span class="muted">Übersetzung (KI):</span><pre>${esc(extra)}</pre>` : ""}</div>` +
+    editBtn(code, "Mit Packung prüfen und speichern"));
 }
 
-function downscaleToJpegBase64(file, maxDim) {
+// Verlauf: nur Name und Code, nie ein altes Ergebnis.
+function finish(code, name, html) {
+  $("resultArea").innerHTML = html;
+  const old = read("fs3_history", []), fav = (old.find(e => e.code === code) || {}).fav || false;
+  write("fs3_history", [{ code, name, fav }, ...old.filter(e => e.code !== code)].slice(0, 60));
+}
+
+// ----------------------- KI-Lesen -----------------------
+async function callReader(body) {
+  const { data, error } = await withTimeout(sb.functions.invoke("read-label", { body }), 130000);
+  if (error) {
+    let m = "Die Lesefunktion ist nicht erreichbar.";
+    try { m = (await error.context.json()).error || m; } catch (e) { /* keine Details */ }
+    throw new Error(m);
+  }
+  return data.readers;
+}
+// Welche Wörter hat nur einer der beiden gelesen?
+function compareReads(a, b) {
+  const words = t => (t.replace(/([a-zà-ž])-[ \t]*\r?\n[ \t]*(?=[a-zà-ž])/g, "$1").match(/[\p{L}\p{N}]+/gu) || []);
+  const count = list => list.reduce((m, w) => m.set(fold(w), (m.get(fold(w)) || 0) + 1), new Map());
+  const wa = words(a), wb = words(b), ca = count(wa), cb = count(wb);
+  const only = (list, x, y) => [...new Set(list.filter(w => (x.get(fold(w)) || 0) !== (y.get(fold(w)) || 0) && (x.get(fold(w)) || 0) > (y.get(fold(w)) || 0)))];
+  return { a: only(wa, ca, cb), b: only(wb, cb, ca) };
+}
+
+// ----------------------- Erfassen -----------------------
+let editPhoto = null, editReaders = "", editReturn = null, editBusy = false;
+function openEditor(code, text) {
+  editReturn = $("listView").hidden ? showScanner : showList;
+  const p = S.products.get(codeKey(cleanCode(code)));
+  hideAllViews(); $("editView").hidden = false; msg("editStatus", "");
+  editPhoto = null; editReaders = p ? p.readers : "";
+  $("edCode").value = code || ""; $("edName").value = p ? p.name : ""; $("edShop").value = p ? p.shop : "";
+  $("edText").value = text || (p ? p.ingredients : ""); $("edGerman").value = p ? p.ingredients_de : "";
+  $("edOk").checked = false; $("edDiff").innerHTML = ""; $("edPreview").innerHTML = "";
+  toggleGerman(); window.scrollTo(0, 0);
+}
+function toggleGerman() {
+  const t = $("edText").value;
+  $("germanBox").hidden = !$("edGerman").value && (t.trim().length < 25 || looksGerman(t));
+}
+function setBusy(b) { editBusy = b; $("edSaveBtn").disabled = $("edPhotoBtn").disabled = b; }
+async function editorPhoto(file) {
+  if (editBusy) return;
+  setBusy(true); $("edOk").checked = false;
+  let blob;
+  try { blob = await toJpeg(file, 2000); } catch (e) { setBusy(false); return msg("editStatus", "Das Foto konnte nicht geöffnet werden."); }
+  editPhoto = blob;
+  const img = new Image(); img.alt = "Aufgenommenes Foto"; img.style.cssText = "width:100%;border-radius:10px;margin:10px 0"; img.src = URL.createObjectURL(blob);
+  $("edPreview").replaceChildren(img); $("edDiff").innerHTML = ""; editReaders = "";
+  msg("editStatus", "Zwei KIs lesen die Zutatenliste unabhängig voneinander. Das kann bis zu einer Minute dauern ...");
+  try {
+    const readers = await callReader({ action: "read", image: await toBase64(blob) });
+    if (editPhoto === blob) showReads(readers);
+  } catch (e) { msg("editStatus", e.message + " Du kannst den Text auch abtippen."); }
+  setBusy(false);
+}
+function showReads(readers) {
+  const ok = readers.filter(r => r.ok && r.text), failed = readers.filter(r => !ok.includes(r));
+  const why = failed.map(r => `${r.name}: ${r.error || "kein Text"}`).join(", ");
+  if (!ok.length) return msg("editStatus", `Keine KI konnte die Liste lesen (${why}). Bitte neu fotografieren oder abtippen.`);
+  $("edText").value = ok[0].text; $("edGerman").value = ok[0].german || "";
+  if (ok.length === 1) {
+    editReaders = `nur von ${ok[0].name} gelesen`;
+    msg("editStatus", `Nur ${ok[0].name} konnte lesen (${why}). Bitte besonders genau vergleichen.`);
+  } else {
+    const d = compareReads(ok[0].text, ok[1].text);
+    if (!d.a.length && !d.b.length) {
+      editReaders = `${ok[0].name} und ${ok[1].name} einig`;
+      msg("editStatus", "Beide KIs haben dasselbe gelesen. Bitte trotzdem mit der Packung vergleichen.");
+    } else {
+      editReaders = `${ok[0].name} und ${ok[1].name} uneinig, von Hand geprüft`;
+      const mark = (t, list) => { const set = new Set(list.map(fold)); return t.split(/([\p{L}\p{N}]+)/u).map(w => set.has(fold(w)) && w ? `<mark>${esc(w)}</mark>` : esc(w)).join(""); };
+      $("edDiff").innerHTML = `<div class="card diff"><strong>⚠️ Die KIs lesen unterschiedlich</strong><p class="muted">Vergleiche die markierten Wörter mit der Packung und korrigiere den Text oben.</p>` +
+        [[ok[0], d.a], [ok[1], d.b]].map(([r, l]) => `<b>${esc(r.name)}</b><pre>${mark(r.text, l)}</pre>`).join("") + `</div>`;
+      msg("editStatus", "Die beiden KIs sind sich nicht einig. Bitte die markierten Stellen prüfen.");
+    }
+  }
+  toggleGerman();
+}
+async function saveProduct() {
+  if (editBusy) return;
+  const code = codeKey(cleanCode($("edCode").value)), name = $("edName").value.trim(), ingredients = $("edText").value.trim(), ingredients_de = $("edGerman").value.trim();
+  const stop = !validEan(code) ? "Der Barcode ist ungültig. Bitte die Ziffern vergleichen."
+    : !name ? "Bitte einen Produktnamen eintragen."
+    : ingredients.length < 3 ? "Bitte die Zutatenliste eintragen."
+    : /unleserlich/i.test(ingredients + ingredients_de) ? "Bitte die mit [UNLESERLICH] markierten Stellen von der Packung ergänzen."
+    : !$("edOk").checked ? "Bitte den Text mit der Packung vergleichen und das Häkchen setzen." : "";
+  if (stop) return msg("editStatus", stop), $("editStatus").scrollIntoView({ block: "center" });
+  setBusy(true); msg("editStatus", "Speichere ...");
+  try {
+    const old = S.products.get(code);
+    let photo_path = old ? old.photo_path : null;
+    if (editPhoto) {
+      photo_path = `${code}/${crypto.randomUUID()}.jpg`;
+      must(await sb.storage.from("labels").upload(photo_path, editPhoto, { contentType: "image/jpeg" }));
+    }
+    const row = must(await sb.from("products").upsert({ code, name, shop: $("edShop").value.trim(), ingredients, ingredients_de, photo_path, readers: editReaders }).select().single());
+    S.products.set(code, row); saveCache(); setOffline(false);
+    showScanner(); $("barcodeInput").value = code; lookupNo++; setLoading(false); showOwn(row);
+  } catch (e) { msg("editStatus", "Nicht gespeichert: " + e.message); $("editStatus").scrollIntoView({ block: "center" }); }
+  setBusy(false);
+}
+function toJpeg(file, maxDim) {
   return new Promise((resolve, reject) => {
     const img = new Image();
     img.onload = () => {
-      const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
-      const canvas = document.createElement("canvas");
-      canvas.width = Math.round(img.width * scale);
-      canvas.height = Math.round(img.height * scale);
-      canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
-      resolve(canvas.toDataURL("image/jpeg", 0.85).split(",")[1]);
+      const s = Math.min(1, maxDim / Math.max(img.width, img.height)), c = document.createElement("canvas");
+      c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
       URL.revokeObjectURL(img.src);
+      c.toBlob(b => b ? resolve(b) : reject(new Error("jpeg")), "image/jpeg", 0.85);
     };
-    img.onerror = () => reject(new Error("Foto konnte nicht gelesen werden"));
+    img.onerror = () => reject(new Error("img"));
     img.src = URL.createObjectURL(file);
   });
 }
+const toBase64 = blob => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result.split(",")[1]); r.onerror = no; r.readAsDataURL(blob); });
 
-// ----------------------- Profil-Ansicht -----------------------
-function showProfile() { hideAllViews(); $("profileView").hidden = false; renderProfile(); }
+// ----------------------- Ansichten -----------------------
+const VIEWS = ["loginView", "scanView", "profileView", "historyView", "listView", "editView"];
+function hideAllViews() { VIEWS.forEach(v => $(v).hidden = true); $("nav").hidden = false; }
 function showScanner() { hideAllViews(); $("scanView").hidden = false; }
+function showProfile() { hideAllViews(); $("profileView").hidden = false; msg("profileStatus", ""); renderProfile(); checkReaders(); loadPeople(); }
 function showHistory() { hideAllViews(); $("historyView").hidden = false; renderHistory(); }
-function hideAllViews() { $("scanView").hidden = true; $("profileView").hidden = true; $("historyView").hidden = true; }
-
-// ----------------------- Verlauf & Favoriten -----------------------
-function toggleFav(code) {
-  store.history = store.history.map(e => e.code === code ? { ...e, fav: !e.fav } : e);
-}
-function removeHist(code) {
-  store.history = store.history.filter(e => e.code !== code);
-}
-function checkFromHistory(code) {
-  showScanner();
-  $("barcodeInput").value = code;
-  lookup(code);
-}
-
-function histItemHtml(e) {
-  const st = STATUS[e.status] || STATUS.noprofile;
-  return `<div class="hist-item">
-    <span class="hist-dot" style="background:${st.dot}"></span>
-    <div class="hist-main" onclick="checkFromHistory('${esc(e.code)}')">
-      <strong>${esc(e.name || "Unbekanntes Produkt")}</strong>
-      <span class="muted">${st.label}</span>
-    </div>
-    <button class="hist-star" title="Favorit" onclick="toggleFav('${esc(e.code)}');renderHistory()">${e.fav ? "⭐" : "☆"}</button>
-    <button class="hist-star" title="Entfernen" onclick="removeHist('${esc(e.code)}');renderHistory()">🗑️</button>
-  </div>`;
-}
+function showList() { hideAllViews(); $("listView").hidden = false; renderList(); }
+function check(code) { showScanner(); $("barcodeInput").value = code; lookup(code); }
 
 function renderHistory() {
-  const list = store.history;
-  const favs = list.filter(e => e.fav);
-  const recents = list.filter(e => !e.fav);
-  $("favSection").innerHTML = favs.length
-    ? `<div class="section-title">⭐ Favoriten</div>` + favs.map(histItemHtml).join("")
-    : "";
-  $("historyList").innerHTML = recents.length
-    ? recents.map(histItemHtml).join("")
-    : `<p class="empty">Noch keine Produkte geprüft. Gescannte Produkte erscheinen hier automatisch.</p>`;
+  const list = read("fs3_history", []);
+  const item = e => `<div class="hist-item"><div class="hist-main" onclick="check('${esc(e.code)}')"><strong>${esc(e.name)}</strong><span class="muted">Tippen zum Prüfen</span></div>
+    <button class="hist-star" title="Favorit" onclick="toggleFav('${esc(e.code)}')">${e.fav ? "⭐" : "☆"}</button></div>`;
+  $("favSection").innerHTML = list.some(e => e.fav) ? `<div class="section-title">⭐ Favoriten</div>` + list.filter(e => e.fav).map(item).join("") : "";
+  $("historyList").innerHTML = list.filter(e => !e.fav).map(item).join("") || `<p class="empty">Noch nichts gescannt.</p>`;
+}
+function toggleFav(code) { write("fs3_history", read("fs3_history", []).map(e => e.code === code ? { ...e, fav: !e.fav } : e)); renderHistory(); }
+
+function renderList() {
+  const q = fold($("listSearch").value.trim()), all = [...S.products.values()];
+  const due = p => daysOld(p.checked_at) > RECHECK_DAYS;
+  const list = all.filter(p => !q || fold(`${p.name} ${p.shop} ${p.code}`).includes(q)).sort((a, b) => due(b) - due(a) || a.name.localeCompare(b.name, "de"));
+  $("listCount").textContent = `${all.length} Produkte, davon ${all.filter(due).length} neu zu prüfen`;
+  $("listItems").innerHTML = list.map(p => `<div class="hist-item"><div class="hist-main" onclick="check('${esc(p.code)}')"><strong>${esc(p.name)}</strong>
+      <span class="muted">${esc([p.shop, (due(p) ? "🔄 abgelaufen, geprüft am " : "geprüft am ") + dateDe(p.checked_at)].filter(Boolean).join(" · "))}</span></div>
+      <button class="hist-star" title="Bearbeiten" onclick="openEditor('${esc(p.code)}')">✏️</button>
+      <button class="hist-star" title="Löschen" onclick="deleteProduct('${esc(p.code)}')">🗑️</button></div>`).join("") || `<p class="empty">${all.length ? "Kein Treffer." : "Noch keine Produkte erfasst."}</p>`;
+}
+async function deleteProduct(code) {
+  const p = S.products.get(code);
+  if (!p || !confirm(`„${p.name}“ für alle löschen?`)) return;
+  try { must(await sb.from("products").delete().eq("code", code)); S.products.delete(code); saveCache(); renderList(); }
+  catch (e) { alert("Nicht gelöscht: " + e.message); }
+}
+function exportList() {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([JSON.stringify({ format: "foodscanner-v3", exported: new Date().toISOString(), products: [...S.products.values()] }, null, 1)], { type: "application/json" }));
+  a.download = "foodscanner-sicherung.json"; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
 }
 
+// ----------------------- Profil -----------------------
+let newSeverity = "ALLERGIE", saveChain = Promise.resolve();
+const draft = () => S.me;
+function saveProfile(change) {
+  const before = S.me, next = { ...S.me, ...change };
+  const put = p => { S.me = p; S.profiles = S.profiles.map(x => x.id === p.id ? p : x); renderProfile(); };
+  put(next);
+  saveChain = saveChain.then(async () => {
+    try {
+      must(await sb.from("people").update({ allergens: next.allergens, customs: next.customs, updated_at: new Date().toISOString() }).eq("id", next.id).select("id").single());
+      saveCache(); msg("profileStatus", "Gespeichert.");
+    } catch (e) { put(before); msg("profileStatus", "Nicht gespeichert, bitte erneut versuchen: " + e.message); $("profileStatus").scrollIntoView({ block: "center" }); }
+  });
+}
 function severityChips(selected, onPick, includeNone) {
-  const wrap = document.createElement("div");
-  wrap.className = "chips";
-  const opts = includeNone ? [null, ...SEVERITIES] : SEVERITIES;
-  for (const s of opts) {
+  const wrap = document.createElement("div"); wrap.className = "chips";
+  for (const s of includeNone ? [null, ...SEVERITIES] : SEVERITIES) {
     const b = document.createElement("button");
-    b.className = "chip" + ((s === null && !selected) || (s && s.id === selected) ? " active" : "");
-    b.textContent = s ? s.short : "Keine";
-    b.onclick = () => onPick(s ? s.id : null);
-    wrap.appendChild(b);
+    b.className = "chip" + ((s ? s.id === selected : !selected) ? " active" : "");
+    b.textContent = s ? s.short : "Keine"; b.onclick = () => onPick(s ? s.id : null); wrap.appendChild(b);
   }
   return wrap;
 }
-
 function renderProfile() {
-  const profile = store.profile;
-  const list = $("catalogList");
-  list.innerHTML = "";
+  const me = S.me, person = me.role === "person";
+  $("whoami").textContent = person ? `Profil von ${me.name}` : `Angemeldet als ${me.name}`;
+  $("ownProfile").hidden = !person; $("sharedProfiles").hidden = person; $("adminBox").hidden = !me.is_admin;
+  $("catalogList").innerHTML = ""; $("extraList").innerHTML = "";
   for (const def of CATALOG) {
-    const card = document.createElement("div");
-    card.className = "card";
+    const card = document.createElement("div"); card.className = "card"; card.dataset.id = def.id;
     card.innerHTML = `<strong>${def.emoji} ${esc(def.name)}</strong>`;
-    card.appendChild(severityChips(profile[def.id], id => {
-      const p = store.profile;
-      if (id) p[def.id] = id; else delete p[def.id];
-      store.profile = p;
-      renderProfile();
+    card.appendChild(severityChips(me.allergens[def.id], id => {
+      const a = { ...draft().allergens }; if (id) a[def.id] = id; else delete a[def.id]; saveProfile({ allergens: a });
     }, true));
-    list.appendChild(card);
+    $(def.extra ? "extraList" : "catalogList").appendChild(card);
   }
-
-  const customList = $("customList");
-  customList.innerHTML = "";
-  for (const c of store.customs) {
-    const card = document.createElement("div");
-    card.className = "card";
-    card.innerHTML = `<button class="del" title="Löschen">🗑️</button><strong>❗ ${esc(c.name)}</strong>` +
-      (c.keywords && c.keywords.length ? `<br><span class="muted">Wird auch erkannt als: ${esc(c.keywords.join(", "))}</span>` : "");
-    card.querySelector(".del").onclick = () => { store.customs = store.customs.filter(x => x.id !== c.id); renderProfile(); };
-    card.appendChild(severityChips(c.severity, id => {
-      store.customs = store.customs.map(x => x.id === c.id ? { ...x, severity: id } : x);
-      renderProfile();
-    }, false));
-    customList.appendChild(card);
+  $("customList").innerHTML = "";
+  for (const c of me.customs) {
+    const card = document.createElement("div"); card.className = "card";
+    card.innerHTML = `<button class="del" title="Löschen">🗑️</button><strong>❗ ${esc(c.name)}</strong>${c.keywords.length ? `<br><span class="muted">Auch: ${esc(c.keywords.join(", "))}</span>` : ""}`;
+    card.querySelector(".del").onclick = () => saveProfile({ customs: draft().customs.filter(x => x.id !== c.id) });
+    card.appendChild(severityChips(c.severity, id => saveProfile({ customs: draft().customs.map(x => x.id === c.id ? { ...x, severity: id } : x) }), false));
+    $("customList").appendChild(card);
   }
-
-  const chips = severityChips(newSeverity, id => { newSeverity = id; renderProfile(); }, false);
-  chips.id = "newSeverityChips";
-  $("newSeverityChips").replaceWith(chips);
-
-  const keyInput = $("apiKeyInput");
-  keyInput.value = store.apiKey;
-  updateKeyStatus();
+  const chips = severityChips(newSeverity, id => { newSeverity = id; renderProfile(); }, false); chips.id = "newSeverityChips"; $("newSeverityChips").replaceWith(chips);
+  const label = (p, id) => (CATALOG.find(d => d.id === id) || { name: id }).name + " (" + (sev(p.allergens[id]) || { short: "?" }).short + ")";
+  $("sharedList").innerHTML = S.profiles.map(p => `<div class="card"><strong>${esc(p.name)}</strong><br><span class="muted">${esc([...Object.keys(p.allergens).map(id => label(p, id)), ...p.customs.map(c => c.name)].join(", ") || "Noch nichts eingetragen")}</span></div>`).join("");
+  const oldA = read("profile", {}), oldC = read("customs", []);
+  $("importOld").hidden = hasAllergens(me) || !(Object.keys(oldA).length + oldC.length);
 }
-
-function updateKeyStatus() {
-  const k = store.apiKey;
-  const wrong = k && /curl|http/i.test(k);
-  $("apiKeyStatus").textContent = !k
-    ? "Ohne Key ist der Foto-Scan deaktiviert; Barcode-Scan funktioniert immer."
-    : wrong ? "⚠️ Das sieht nach mehr als nur dem Key aus — bitte nur den Schlüssel selbst kopieren."
-    : "Key hinterlegt. Tippe „Key testen“, um zu prüfen, ob er funktioniert.";
+function importOld() {
+  const a = Object.fromEntries(Object.entries(read("profile", {})).filter(([k, v]) => CATALOG.some(d => d.id === k) && sev(v)));
+  const c = read("customs", []).filter(x => x && x.name && sev(x.severity)).map(x => ({ id: String(x.id), name: String(x.name), keywords: (x.keywords || []).map(String), severity: x.severity }));
+  saveProfile({ allergens: a, customs: c });
 }
-
-function aiStatus(msg) { $("aiStatus").hidden = !msg; $("aiStatus").textContent = msg || ""; }
-
-async function addCustom() {
+function addCustom() {
   const name = $("newName").value.trim();
   if (!name) return;
   const keywords = $("newKeywords").value.split(/[,;]/).map(s => s.trim()).filter(Boolean);
-  const entry = { id: Date.now().toString(36), name, keywords, severity: newSeverity };
-  store.customs = [...store.customs, entry];
-  $("newName").value = ""; $("newKeywords").value = "";
-  renderProfile();
-  if (store.apiKey) {
-    aiStatus(`🤖 Suche Schreibvarianten für "${name}" ...`);
-    try {
-      const answer = await gemini([{ text: `Liste alternative Schreibweisen, Synonyme, verwandte Zutatenbezeichnungen sowie englische und lateinische Namen für das Lebensmittel-Allergen '${name}' auf, wie sie auf Zutatenlisten in Deutschland vorkommen können. Maximal 12 Begriffe. Antworte NUR mit einer kommagetrennten Liste, ohne Erklärung.` }]);
-      const suggestions = answer.split(/[,\n;]/).map(s => s.trim().replace(/^[-* ]+/, ""))
-        .filter(s => s && s.length <= 40 && s.toLowerCase() !== name.toLowerCase());
-      const merged = [...new Map([...keywords, ...suggestions].map(k => [k.toLowerCase(), k])).values()];
-      store.customs = store.customs.map(x => x.id === entry.id ? { ...x, keywords: merged } : x);
-      aiStatus(`✅ ${suggestions.length} Schreibvarianten für "${name}" ergänzt`);
-      renderProfile();
-    } catch (e) {
-      aiStatus(`⚠️ KI-Varianten nicht verfügbar: ${e.message}`);
+  $("newName").value = $("newKeywords").value = "";
+  saveProfile({ customs: [...draft().customs, { id: Date.now().toString(36), name, keywords, severity: newSeverity }] });
+}
+async function loadPeople() {
+  if (!S.me.is_admin) return;
+  try {
+    const { people } = await access({ action: "people" });
+    $("peopleList").innerHTML = people.map(p => `<div class="card"><strong>${esc(p.name)}</strong> <span class="muted">${p.role === "viewer" ? "sieht alle Profile" : "sieht nur das eigene Profil"} · ${p.active ? "hat Zugang" : "noch kein Zugang"}</span>
+      <div class="row" style="margin:10px 0 0"><button class="btn btn-outline" style="margin:0" data-invite="${esc(p.id)}">Zugangslink</button>${p.active && !p.is_admin ? `<button class="btn btn-outline" style="margin:0" data-lock="${esc(p.id)}">Sperren</button>` : ""}</div><div data-out="${esc(p.id)}"></div></div>`).join("");
+    for (const p of people) {
+      $("peopleList").querySelector(`[data-invite="${p.id}"]`).onclick = () => invite(p);
+      const l = $("peopleList").querySelector(`[data-lock="${p.id}"]`); if (l) l.onclick = () => lock(p);
     }
-  }
+  } catch (e) { $("peopleList").textContent = e.message; }
+}
+async function invite(p) {
+  const out = $("peopleList").querySelector(`[data-out="${p.id}"]`);
+  out.textContent = "Erstelle Link ...";
+  try {
+    const { code } = await access({ action: "invite", person: p.id });
+    const pretty = code.match(/.{5}/g).join("-"), link = `${location.origin}${location.pathname}#zugang=${pretty}`;
+    const text = `FoodScanner-Zugang für ${p.name}: ${link}\nCode, falls der Link nicht passt: ${pretty}\nGilt 7 Tage und für genau ein Gerät.`;
+    out.innerHTML = `<p class="muted">Gilt 7 Tage und für genau ein Gerät. Nur direkt an ${esc(p.name)} schicken.</p><textarea readonly style="min-height:110px" aria-label="Zugangslink">${esc(text)}</textarea><button class="btn btn-primary" style="margin:8px 0 0">${navigator.share ? "Teilen" : "Kopieren"}</button>`;
+    out.querySelector("button").onclick = async ev => {
+      try { if (navigator.share) await navigator.share({ text }); else { await navigator.clipboard.writeText(text); ev.target.textContent = "Kopiert"; } } catch (e) { out.querySelector("textarea").select(); }
+    };
+  } catch (e) { out.textContent = e.message; }
+}
+async function lock(p) {
+  if (!confirm(`Zugang für ${p.name} auf allen Geräten sperren? Das Profil bleibt erhalten.`)) return;
+  try { await access({ action: "lock", person: p.id }); } catch (e) { alert(e.message); }
+  loadPeople();
+}
+async function checkReaders() {
+  try {
+    const { data, error } = await sb.functions.invoke("read-label", { body: { action: "status" } });
+    if (error) throw error;
+    $("readerStatus").textContent = `Gemini: ${data.gemini ? "Schlüssel hinterlegt" : "Schlüssel fehlt"} · Qwen: ${data.qwen ? "Schlüssel hinterlegt" : "Schlüssel fehlt"}`;
+  } catch (e) { $("readerStatus").textContent = "Lesefunktion gerade nicht erreichbar."; }
 }
 
 // ----------------------- Events -----------------------
-$("navBtn").onclick = showProfile;
-$("backBtn").onclick = showScanner;
-$("historyBtn").onclick = showHistory;
-$("histBackBtn").onclick = showScanner;
-$("acceptDisclaimerBtn").onclick = () => { store.disclaimerOK = true; $("disclaimerOverlay").hidden = true; };
-$("scanBtn").onclick = startScan;
-$("cancelScanBtn").onclick = stopScan;
+$("loginForm").onsubmit = login;
+$("logoutBtn").onclick = logout;
+$("listBtn").onclick = showList; $("historyBtn").onclick = showHistory; $("navBtn").onclick = showProfile;
+document.querySelectorAll(".toScan").forEach(b => b.onclick = showScanner);
+$("acceptDisclaimerBtn").onclick = () => { write("disclaimerOK", 1); $("disclaimerOverlay").hidden = true; };
+$("scanBtn").onclick = startScan; $("cancelScanBtn").onclick = stopScan;
 $("lookupBtn").onclick = () => lookup($("barcodeInput").value);
 $("barcodeInput").addEventListener("keydown", e => { if (e.key === "Enter") lookup(e.target.value); });
 $("photoBtn").onclick = () => $("photoInput").click();
-$("photoInput").onchange = e => { if (e.target.files[0]) photoSelected(e.target.files[0]); e.target.value = ""; };
-$("barcodePhotoInput").onchange = e => { if (e.target.files[0]) decodeBarcodeFromFile(e.target.files[0]); e.target.value = ""; };
-$("addCustomBtn").onclick = addCustom;
-$("apiKeyInput").addEventListener("input", e => {
-  const cleaned = sanitizeApiKey(e.target.value);
-  store.apiKey = cleaned;
-  if (cleaned !== e.target.value) e.target.value = cleaned;
-  updateKeyStatus();
-});
-$("testKeyBtn").onclick = testApiKey;
-
-setStatus("Bereit zum Scannen...");
-if (!store.disclaimerOK) $("disclaimerOverlay").hidden = false;
+const onFile = (id, fn) => $(id).onchange = e => { const f = e.target.files[0]; e.target.value = ""; if (f) fn(f); };
+onFile("photoInput", f => { openEditor(""); editorPhoto(f); });
+onFile("barcodePhotoInput", decodeBarcodeFromFile);
+onFile("edPhotoInput", editorPhoto);
+$("edPhotoBtn").onclick = () => $("edPhotoInput").click();
+$("edText").oninput = () => { $("edOk").checked = false; toggleGerman(); };
+$("edGerman").oninput = () => { $("edOk").checked = false; };
+$("edSaveBtn").onclick = saveProduct; $("editBackBtn").onclick = () => editReturn();
+$("listSearch").oninput = renderList; $("addBtn").onclick = () => openEditor(""); $("exportBtn").onclick = exportList;
+$("importOldBtn").onclick = importOld; $("addCustomBtn").onclick = addCustom;
+if (!read("disclaimerOK", 0)) $("disclaimerOverlay").hidden = false;
+boot();
 </script>
 </body>
 </html>
