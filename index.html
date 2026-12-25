@@ -218,7 +218,7 @@ details summary::-webkit-details-marker{display:none}
   <p class="muted">Foto-Lesefunktion</p><p id="readerStatus">Prüfe ...</p>
   <button class="link" id="readerTest">Lesefunktion testen</button><br>
   <button class="link" id="logoutBtn">Von diesem Gerät abmelden</button>
-  <p class="muted">FoodScanner 3.6</p>
+  <p class="muted">FoodScanner 3.7</p>
 </main>
 
 <nav id="nav" aria-label="Bereiche" hidden><div>
@@ -1081,17 +1081,26 @@ async function lock(p) {
   try { await access({ action: "lock", person: p.id }); } catch (e) { alert(e.message); }
   loadPeople();
 }
+// Schickt ein mitgeliefertes Beispieletikett durch den echten Weg und vergleicht mit dem bekannten Text.
+const TEST_TEXT = "Zucker, WEIZENMEHL, Palmöl, HASELNÜSSE (12 %), fettarmer Kakao, Süßmolkenpulver (MILCH), Emulgator: Lecithine (SOJA), Backtriebmittel: Natriumhydrogencarbonat, Speisesalz, Aroma. Kann Spuren von Erdnüssen, Sesam und Ei enthalten.";
 async function testReaders() {
-  $("readerTest").disabled = true; $("readerStatus").textContent = "Teste beide KIs ...";
-  try { $("readerStatus").textContent = (await callReader({ action: "test" })).map(r => `${r.name}: ${r.ok ? "funktioniert" : r.error}`).join(" · "); }
-  catch (e) { $("readerStatus").textContent = e.message; }
+  $("readerTest").disabled = true; $("readerStatus").textContent = "Beide KIs lesen ein Beispieletikett ...";
+  try {
+    const r = await fetch("test-etikett.jpg"); if (!r.ok) throw new Error("Das Beispieletikett fehlt.");
+    const readers = await callReader({ action: "read", image: await toBase64(await r.blob()) });
+    $("readerStatus").textContent = readers.map(x => {
+      if (!x.ok) return `${x.name}: ${x.error}`;
+      const d = compareReads(TEST_TEXT, x.text.replace(/^\s*Zutaten\s*:?/i, "")), bad = [...d.a, ...d.b];
+      return `${x.name}: ${bad.length ? "liest mit Abweichungen (" + bad.slice(0, 6).join(", ") + ")" : "liest fehlerfrei"}`;
+    }).join(" · ");
+  } catch (e) { $("readerStatus").textContent = e.message; }
   $("readerTest").disabled = false;
 }
 async function checkReaders() {
   try {
     const { data, error } = await sb.functions.invoke("read-label", { body: { action: "status" } });
     if (error) throw error;
-    $("readerStatus").textContent = `Gemini: ${data.gemini ? "Schlüssel hinterlegt" : "Schlüssel fehlt"} · Qwen: ${data.qwen ? "Schlüssel hinterlegt" : "Schlüssel fehlt"}`;
+    $("readerStatus").textContent = `Gemini: ${data.gemini ? "Schlüssel hinterlegt" : "Schlüssel fehlt"} · Nemotron: ${data.second ? "Schlüssel hinterlegt" : "Schlüssel fehlt"}`;
   } catch (e) { $("readerStatus").textContent = "Lesefunktion gerade nicht erreichbar."; }
 }
 
